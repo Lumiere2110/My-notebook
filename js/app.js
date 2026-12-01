@@ -23,6 +23,7 @@ const ICONS = {
   bullet: 'M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z',
   compose: 'M5 3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7H5V5h7V3H5zm12.78 1a.69.69 0 0 0-.48.2l-1.22 1.21 2.5 2.5L19.8 6.7c.26-.26.26-.7 0-.95L18.25 4.2c-.13-.13-.3-.2-.47-.2zm-2.41 2.12L8 13.5V16h2.5l7.37-7.38-2.5-2.5z',
   draw: 'M4.59 6.89c.7-.71 1.4-1.35 1.71-1.22.5.2 0 1.03-.3 1.52-.25.42-2.86 3.89-2.86 6.31 0 1.28.48 2.34 1.34 2.98.75.56 1.74.73 2.64.46 1.07-.31 1.95-1.4 3.06-2.77 1.21-1.49 2.83-3.44 4.08-3.44 1.63 0 1.65 1.01 1.76 1.79-3.78.64-5.38 3.67-5.38 5.37 0 1.7 1.44 3.09 3.21 3.09 1.63 0 4.29-1.33 4.69-6.1H21v-2.5h-2.47c-.15-1.65-1.09-4.2-4.03-4.2-2.25 0-4.18 1.91-4.94 2.84-.58.73-2.06 2.48-2.29 2.72-.25.3-.68.84-1.11.84-.45 0-.72-.83-.36-1.92.35-1.09 1.4-2.86 1.85-3.52.78-1.14 1.3-1.92 1.3-3.28C8.95 3.69 7.31 3 6.44 3 5.12 3 3.97 4 3.72 4.25c-.36.36-.66.66-.88.93l1.75 1.71zm9.29 11.66c-.31 0-.74-.26-.74-.72 0-.6.73-2.2 2.87-2.76-.3 2.69-1.43 3.48-2.13 3.48z',
+  eyeOff: 'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z',
   eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
   pin: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z',
   paste: 'M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z',
@@ -282,6 +283,7 @@ const S = {
   query: '',
   layout: pref('layout', 'grid'),
   device: pref('device', ''),
+  tabs: [], activeTab: null, tabState: {},   // 開いているタブ（メモファイルの id）
   view: pref('viewMode', '0') === '1',   // 見るモード（編集できない）
   theme: pref('theme', 'auto'),
 };
@@ -488,6 +490,7 @@ function render() {
   document.body.classList.toggle('editing', r.name === 'file' && !q);
   setViewport(r.name === 'file' && !q);
   renderNav();
+  renderTabs();
   if (ED || NV) return;                 // 開いているエディターはそのまま
   fitRO.disconnect();
   const main = $('#main');
@@ -499,6 +502,7 @@ function render() {
     if (!fileAlive(f)) return goHome(true);
     // スマホは文字で書くメモの画面。「ページで開く」を選んだときだけページ（手書き・付箋）の画面
     if (device() === 'phone' && S.pageViewFor !== f.id) return openNote(f);
+    addTab(f.id); renderTabs();
     return openEditor(f);
   }
   if (r.name === 'box') {
@@ -1326,19 +1330,137 @@ function itemEl(it, edit) {
   if (edit) d.append(el('div', { class: 'h-move', title: '移動' }, icon('move4')), el('div', { class: 'h-resize', title: '大きさを変える' }), el("div", { class: "h-del", title: "削除" }, icon("trash")), el("div", { class: "h-conn", title: "ドラッグして別の付箋につなぐ（矢印）" }, icon("arrowR")), el('div', { class: 'lock-badge', title: '固定中' }, icon('lock')));
   return d;
 }
-function buildStage(page, edit) {
+/* ===== レイヤー: メモファイルごとに「レイヤー1」「レイヤー2」…（下から上の順）。
+   アイテム・線は it.layer / s.layer でどのレイヤーかを持つ（ないときは一番下のレイヤー） ===== */
+const BASE_LAYER = 'base';
+function layersOf(f) { return f?.layers?.length ? f.layers : [{ id: BASE_LAYER, name: 'レイヤー1' }]; }
+function ensureLayers(f) { if (!f.layers?.length) f.layers = [{ id: BASE_LAYER, name: 'レイヤー1' }]; return f.layers; }
+function fileOfPage(page) { return ED?.file.pages.includes(page) ? ED.file : S.files.find((f) => f.pages.includes(page)); }
+/* そのアイテム・線のレイヤー（なくなったレイヤーのものは一番下へ） */
+function lid(x, layers) { const id = x.layer || BASE_LAYER; return layers.some((l) => l.id === id) ? id : layers[0].id; }
+/* 見えているものだけ（隠したレイヤーのものは選んだり消したりできない） */
+function visOf(page) {
+  const layers = layersOf(fileOfPage(page)), hide = new Set(layers.filter((l) => l.hidden).map((l) => l.id));
+  return (x) => !hide.has(lid(x, layers));
+}
+/* 新しく書いたもの・置いたものを、いま選んでいるレイヤーに入れる */
+function stamp(x) {
+  if (!ED || !ED.file.layers?.length) return x;
+  const id = curLayer();
+  if (id && id !== BASE_LAYER) x.layer = id; else delete x.layer;
+  return x;
+}
+function curLayer() {
+  const ls = layersOf(ED?.file);
+  if (!ls.some((l) => l.id === ED?.layer)) ED.layer = ls[ls.length - 1].id;   // はじめは一番上のレイヤー
+  return ED.layer;
+}
+function layerInk(stage) { return stage.querySelector(`.layer[data-layer="${ED ? curLayer() : BASE_LAYER}"] .ink`) || stage.querySelector('.ink.top'); }
+
+/* --- レイヤーの一覧（レイヤーボタンの下に出る） --- */
+function updateLayerBtn() {
+  if (!ED?.layerBtn) return;
+  const ls = layersOf(ED.file), cur = ls.find((l) => l.id === curLayer());
+  ED.layerBtn.querySelector('.layer-btn-name').textContent = ls.length > 1 ? cur.name : 'レイヤー';
+  ED.layerBtn.classList.toggle('multi', ls.length > 1);
+}
+function layerSummary(f, L) {
+  const ls = layersOf(f);
+  let t = 0, k = 0, n = 0, im = 0;
+  for (const p of f.pages) {
+    for (const i of p.items) if (lid(i, ls) === L.id) { if (i.type === 'image') im++; else if (TEXTY.has(i.type)) t++; else k++; }
+    for (const s of p.strokes) if (lid(s, ls) === L.id) n++;
+  }
+  const parts = [t && `文字 ${t}`, n && `線・図形 ${n}`, im && `画像 ${im}`, k && `その他 ${k}`].filter(Boolean);
+  return { text: parts.length ? parts.join('・') : 'まだ何もありません', count: t + n + im + k };
+}
+function layerMenu(anchor) {
+  const f = ED.file, ls = layersOf(f), cur = curLayer();
+  const page = currentPage().page;
+  const changed = (redraw = true) => { scheduleSave(); if (redraw) { const keepSel = ED.sel; renderPages(); if (keepSel && pageById(keepSel.pageId)) select(keepSel.pageId, keepSel.itemId); } updateLayerBtn(); layerMenu(anchor); };
+  const rows = ls.map((L, i) => ({ L, i })).reverse().map(({ L, i }) => {
+    const sum = layerSummary(f, L);
+    const prev = el('div', { class: 'layer-prev' + (L.hidden ? ' off' : '') }, el('div', { class: 'thumb-wrap' }, (() => {
+      const { w, h } = dims(page);
+      const t = el('div', { class: 'thumb', style: `aspect-ratio:${w} / ${h}` }, buildStage(page, false, L.id));
+      fitRO.observe(t); requestAnimationFrame(() => fitStage(t));
+      return t;
+    })()));
+    return el('div', { class: 'layer-row' + (L.id === cur ? ' on' : '') + (L.hidden ? ' hidden-layer' : ''), onclick: () => { ED.layer = L.id; updateLayerBtn(); layerMenu(anchor); } },
+      el('button', { class: 'layer-eye', type: 'button', title: L.hidden ? '見えるようにする' : '見えなくする', 'aria-pressed': L.hidden ? 'false' : 'true',
+        onclick: (e) => { e.stopPropagation(); ensureLayers(f); L.hidden = !L.hidden; if (!L.hidden) delete L.hidden; if (ED.sel) select(null); if (ED.lasso) clearLasso(); changed(); } },
+      icon(L.hidden ? 'eyeOff' : 'eye')),
+      prev,
+      el('div', { class: 'layer-info' },
+        el('div', { class: 'layer-name' }, L.name, L.id === cur ? el('span', { class: 'layer-cur', text: '書くレイヤー' }) : null),
+        el('div', { class: 'layer-sum', text: sum.text })),
+      el('div', { class: 'layer-acts' },
+        el('button', { class: 'icon-btn sm', type: 'button', title: '上へ（前に出す）', disabled: i === ls.length - 1, onclick: (e) => { e.stopPropagation(); const a = ensureLayers(f); [a[i], a[i + 1]] = [a[i + 1], a[i]]; changed(); } }, icon('up')),
+        el('button', { class: 'icon-btn sm', type: 'button', title: '下へ（後ろに下げる）', disabled: i === 0, onclick: (e) => { e.stopPropagation(); const a = ensureLayers(f); [a[i], a[i - 1]] = [a[i - 1], a[i]]; changed(); } }, icon('down')),
+        el('button', { class: 'icon-btn sm', type: 'button', title: 'このレイヤーのメニュー', onclick: (e) => { e.stopPropagation(); layerItemMenu(e.currentTarget, L, anchor, changed); } }, icon('more'))));
+  });
+  showPopover(anchor, [
+    el('div', { class: 'pop-title', text: 'レイヤー（上にあるものほど前に見えます）' }),
+    el('div', { class: 'layer-list' }, rows),
+    el('button', { class: 'menu-item', type: 'button', onclick: (e) => { e.stopPropagation(); addLayer(); changed(false); } }, icon('plus'), 'レイヤーを追加'),
+    el('div', { class: 'layer-hint', text: '押したレイヤーに、これから書くもの・置くものが入ります。' }),
+  ], 'layer-pop');
+}
+function addLayer() {
+  const a = ensureLayers(ED.file);
+  let n = a.length + 1;
+  while (a.some((l) => l.name === 'レイヤー' + n)) n++;
+  const L = { id: uid(), name: 'レイヤー' + n };
+  a.push(L); ED.layer = L.id;
+}
+function layerItemMenu(anchor, L, layerBtn, changed) {
+  const f = ED.file, ls = layersOf(f);
+  const selCount = ED.lasso ? ED.lasso.items.size + ED.lasso.strokes.size : ED.sel ? 1 : 0;
+  const items = [
+    ['edit', '名前を変更', async () => {
+      const v = await dialog({ title: 'レイヤーの名前', fields: [{ key: 'name', label: '名前', value: L.name, maxlength: 30 }], ok: '変更' });
+      if (v?.name.trim()) { ensureLayers(f); L.name = v.name.trim(); changed(false); }
+    }],
+    selCount ? ['moveTo', `選んでいるもの（${selCount}）をこのレイヤーへ`, () => {
+      ensureLayers(f);
+      const set = (x) => { if (L.id === BASE_LAYER) delete x.layer; else x.layer = L.id; };
+      if (ED.lasso) { const pg = pageById(ED.lasso.pageId); pg.items.forEach((x) => ED.lasso.items.has(x.id) && set(x)); pg.strokes.forEach((x) => ED.lasso.strokes.has(x.id) && set(x)); }
+      else { const s = selected(); if (s) set(s.it); }
+      commit(); changed();
+    }] : null,
+    ls.length > 1 ? ['trash', 'このレイヤーを削除（書いたものも消えます）', () => {
+      const sum = layerSummary(f, L);
+      if (sum.count && !confirm(`「${L.name}」と、そこに書いたもの（${sum.count}個）を削除しますか？`)) return;
+      for (const p of f.pages) { p.items = p.items.filter((x) => lid(x, ls) !== L.id); p.strokes = p.strokes.filter((x) => lid(x, ls) !== L.id); }
+      f.layers = ls.filter((x) => x !== L);
+      if (ED.sel) select(null); if (ED.lasso) clearLasso();
+      commit(); changed();
+    }, true] : null,
+  ].filter(Boolean);
+  closePopover();
+  menu(anchor.isConnected ? anchor : layerBtn, items);
+}
+
+/* only を指定すると、そのレイヤーだけ（隠していても）描く（レイヤーの一覧の縮小表示） */
+function buildStage(page, edit, only) {
   const { w, h } = dims(page);
   const stage = el('div', { class: 'stage', dataset: { page: page.id, w } });
   stage.style.width = w + 'px';
   stage.style.height = h + 'px';
   stage.style.backgroundColor = page.paper || PAPER_COLORS[0][0];
   const bg = paperURL(page.bg, w, h);
-  if (bg) stage.style.backgroundImage = bg;
-  const items = el('div', { class: 'items' }, page.items.map((it) => itemEl(it, edit)));
-  const ink = svgEl('svg', { class: 'ink', viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' });
-  for (const s of page.strokes) ink.append(strokeEl(s));
-  stage.append(items, ink);
-  drawConns(stage, page);
+  if (bg && !only) stage.style.backgroundImage = bg;
+  const layers = layersOf(fileOfPage(page));
+  for (const L of layers) {
+    if (only ? L.id !== only : L.hidden) continue;
+    const items = el('div', { class: 'items' }, page.items.filter((it) => lid(it, layers) === L.id).map((it) => itemEl(it, edit)));
+    const ink = svgEl('svg', { class: 'ink', viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' });
+    for (const s of page.strokes) if (lid(s, layers) === L.id) ink.append(strokeEl(s));
+    stage.append(el('div', { class: 'layer', dataset: { layer: L.id } }, items, ink));
+  }
+  // いちばん上: 付箋をつなぐ矢印・書いている途中の線などの目印
+  stage.append(svgEl('svg', { class: 'ink top', viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' }));
+  if (!only) drawConns(stage, page);
   return stage;
 }
 
@@ -1402,11 +1524,15 @@ function connEl(stage, page, c) {
   return grp;
 }
 function drawConns(stage, page) {
-  const ink = stage?.querySelector('.ink');
+  const ink = stage?.querySelector('.ink.top');
   if (!ink) return;
   ink.querySelectorAll('.conn').forEach((n) => n.remove());
   const first = ink.firstChild;
-  for (const c of page.conns || []) { const g = connEl(stage, page, c); if (g) ink.insertBefore(g, first); }
+  for (const c of page.conns || []) {
+    // 隠したレイヤーの付箋につながった矢印は出さない
+    if (!stage.querySelector(`.item[data-id="${c.from}"]`) || !stage.querySelector(`.item[data-id="${c.to}"]`)) continue;
+    const g = connEl(stage, page, c); if (g) ink.insertBefore(g, first);
+  }
 }
 function hitConn(stage, page, pt) {
   return (page.conns || []).slice().reverse().find((c) => {
@@ -1470,7 +1596,7 @@ function renderConnSub(s) {
   return lb;
 }
 function dragConn(e, stage, page, it) {
-  const loc = localizer(stage), ink = stage.querySelector('.ink');
+  const loc = localizer(stage), ink = stage.querySelector('.ink.top');
   const r = itemRect(stage, it);
   const tmp = svgEl('path', { class: 'conn-temp', d: '' });
   ink.append(tmp);
@@ -1506,6 +1632,7 @@ function toggleView() {
   S.view = !S.view;
   setPref('viewMode', S.view ? '1' : '0');
   applyView();
+  if (SM.data) renderSideMemo();
   closePopover();
   if (ED) closeEditorAndReopen();
   else if (NV) { noteFlush(); closeNote(); render(); }
@@ -1535,6 +1662,7 @@ function device() { return S.device || 'pc'; }
 function applyDevice() {
   const d = device();
   for (const [k] of DEVICES) document.body.classList.toggle('dev-' + k, k === d);
+  if (SM.data) applySideMemo();
   if (ED) closeEditorAndReopen();
   else if (NV) { closeNote(); render(); }
 }
@@ -1797,7 +1925,7 @@ function openEditor(file) {
   };
   const nameInput = el('input', { class: 'ed-name', value: file.name, maxlength: 80, 'aria-label': 'メモファイルの名前', placeholder: '無題のメモ' });
   if (ED.view) nameInput.readOnly = true;
-  nameInput.addEventListener('input', () => { if (ED.view) return; file.name = nameInput.value; scheduleSave(); });
+  nameInput.addEventListener('input', () => { if (ED.view) return; file.name = nameInput.value; scheduleSave(); const t = $('#tabbar .tab.on .tab-name'); if (t) t.textContent = file.name || '無題のメモ'; });
   nameInput.addEventListener('change', () => { if (!nameInput.value.trim()) { file.name = nameInput.value = '無題のメモ'; scheduleSave(); } });
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) nameInput.blur(); });
 
@@ -1826,6 +1954,7 @@ function openEditor(file) {
         el('div', { class: 'ed-hist' },
           el('div', { class: 'zoom' }, iconBtn('zoomOut', '縮小（Ctrl + -）', () => stepZoom(-1), 'sm'), ED.zoomBtn, iconBtn('zoomIn', '拡大（Ctrl + +）', () => stepZoom(1), 'sm')),
           viewToggleBtn('ed-view'),
+          ED.layerBtn = el('button', { class: 'layer-btn', type: 'button', title: 'レイヤー（見えなくする・順番を入れ替える）', onclick: (e) => { e.stopPropagation(); layerMenu(e.currentTarget); } }, icon('layers'), el('span', { class: 'layer-btn-name' })),
           el('button', { class: 'btn primary ed-done', type: 'button', text: '完了', title: '入力を終える', onclick: () => document.activeElement?.blur() }),
           ED.undoBtn, ED.redoBtn,
           iconBtn('more', 'その他', (e) => { e.stopPropagation(); editorMenu(e.currentTarget); })),
@@ -1850,7 +1979,157 @@ function openEditor(file) {
   renderPages();
   renderSub();
   updateHist();
+  updateLayerBtn();
   window.scrollTo(0, 0);
+  // タブで切り替えたときは、前に見ていた場所に戻す
+  const st = S.tabState[file.id];
+  if (st) requestAnimationFrame(() => { if (ED?.file === file) { ED.scroller.scrollTop = st.top; ED.scroller.scrollLeft = st.left; } });
+}
+/* ===== 全ファイル共通のメモ（PC）: 画面の右か左に出す、文字だけのメモ帳。「メモ1」「メモ2」…と切り替えられる =====
+   保存場所はこのブラウザの中（IndexedDB の meta）。バックアップにも入る */
+const SM = { data: null, saveT: null, sel: null };
+function smDefault() { return { key: 'sideMemos', memos: [{ id: uid(), name: 'メモ1', text: '' }], active: null, side: 'right', open: false }; }
+async function loadSideMemos() {
+  SM.data = (await DB.get('meta', 'sideMemos').catch(() => null)) || smDefault();
+  if (!SM.data.memos?.length) SM.data.memos = smDefault().memos;
+  applySideMemo();
+}
+function smSave() { clearTimeout(SM.saveT); SM.saveT = setTimeout(() => { SM.saveT = null; DB.put('meta', SM.data).catch(saveFailed); }, 400); }
+function smFlush() { if (SM.saveT) { clearTimeout(SM.saveT); SM.saveT = null; DB.put('meta', SM.data).catch(saveFailed); } }
+const smOn = () => device() === 'pc' && SM.data?.open;
+function smActive() { const d = SM.data; return d.memos.find((m) => m.id === d.active) || d.memos[0]; }
+function toggleSideMemo(force) {
+  if (!SM.data) return;
+  SM.data.open = force ?? !SM.data.open;
+  smSave(); applySideMemo();
+}
+function applySideMemo() {
+  const on = !!smOn();
+  document.body.classList.toggle('sm-open', on);
+  document.body.classList.toggle('sm-left', on && SM.data.side === 'left');
+  $('#memoBtn')?.setAttribute('aria-pressed', on ? 'true' : 'false');
+  let panel = $('#sidememo');
+  if (!on) { panel?.remove(); if (ED) applyZoom(); return; }
+  if (!panel) { panel = el('aside', { id: 'sidememo', class: 'sidememo', 'aria-label': '共通のメモ' }); document.body.append(panel); }
+  renderSideMemo();
+  if (ED) applyZoom();
+}
+function renderSideMemo() {
+  const panel = $('#sidememo'); if (!panel) return;
+  const d = SM.data, cur = smActive(), ro = S.view;
+  const tabs = el('div', { class: 'sm-tabs', role: 'tablist' },
+    d.memos.map((m) => el('button', {
+      class: 'sm-tab' + (m === cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': m === cur ? 'true' : 'false', title: ro ? m.name : `${m.name}（ダブルクリックで名前を変える）`,
+      onclick: () => { if (m !== cur) { smFlush(); d.active = m.id; SM.sel = null; smSave(); renderSideMemo(); } },
+      ondblclick: () => { if (!ro) renameSideMemo(m); },
+    }, m.name)),
+    ro ? null : el('button', { class: 'sm-tab add', type: 'button', title: '次のメモを作る', onclick: addSideMemo }, icon('plus'), 'メモを追加'));
+  const ce = el('div', { class: 'sm-edit', spellcheck: 'false', role: 'textbox', 'aria-multiline': 'true', 'aria-label': cur.name, dataset: { ph: ro ? '' : 'すべてのメモファイルで使えるメモです。ここに書いてください' } });
+  if (!ro) { ce.contentEditable = 'plaintext-only'; if (ce.contentEditable !== 'plaintext-only') ce.contentEditable = 'true'; }
+  fillCedit(ce, cur);
+  ce.addEventListener('input', () => {
+    const r = readCedit(ce, undefined, '');
+    cur.text = r.text; if (r.spans.length) cur.spans = r.spans; else delete cur.spans;
+    smSave();
+  });
+  ce.addEventListener('paste', (e) => {                       // 貼り付けは文字だけ（文字の色などは付けない）
+    const t = e.clipboardData?.getData('text/plain'); if (t == null) return;
+    e.preventDefault(); document.execCommand('insertText', false, t);
+  });
+  const colors = el('div', { class: 'sm-colors', title: '文字の色（文字を選んでいたらその文字だけ、選んでいなければ全部）' },
+    el('span', { class: 'sm-label', text: '文字の色' }),
+    colorRow(INK, '', (v) => smColor(v)));
+  colors.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });   // 選んでいる文字をそのままに
+  panel.replaceChildren(
+    el('div', { class: 'sm-head' },
+      el('span', { class: 'sm-title' }, icon('notes'), '共通のメモ'),
+      el('span', { class: 'spacer' }),
+      el('button', { class: 'icon-btn sm', type: 'button', title: d.side === 'left' ? '右に出す' : '左に出す', onclick: () => { d.side = d.side === 'left' ? 'right' : 'left'; smSave(); applySideMemo(); } }, icon(d.side === 'left' ? 'arrowR' : 'back')),
+      ro ? null : iconBtn('more', 'このメモのメニュー', (e) => { e.stopPropagation(); menu(e.currentTarget, [['edit', '名前を変更', () => renameSideMemo(cur)], ['trash', 'このメモを削除', () => deleteSideMemo(cur), true]]); }, 'sm'),
+      iconBtn('close', '閉じる', () => toggleSideMemo(false), 'sm')),
+    tabs, ro ? null : colors, ce);
+  SM.ce = ce;
+}
+/* 選んでいる文字（共通のメモの中）を覚えておく */
+document.addEventListener('selectionchange', () => {
+  const ce = SM.ce; if (!ce?.isConnected) return;
+  const sel = getSelection();
+  if (!sel.rangeCount || !ce.contains(sel.anchorNode)) return;
+  const r = sel.getRangeAt(0);
+  const a = ceOffset(ce, r.startContainer, r.startOffset), b = ceOffset(ce, r.endContainer, r.endOffset);
+  SM.sel = { a: Math.min(a, b), b: Math.max(a, b) };
+});
+function smColor(c) {
+  const m = smActive(), len = String(m.text || '').length;
+  const s = SM.sel && SM.sel.a < SM.sel.b ? SM.sel : null;
+  setSpanAttr(m, s ? s.a : 0, s ? s.b : len, 'c', c === INK[0][0] ? null : c);
+  smSave(); renderSideMemo();
+  if (s) { SM.ce.focus(); ceSelect(SM.ce, s.a, s.b); }
+}
+function addSideMemo() {
+  const d = SM.data;
+  let n = d.memos.length + 1;
+  while (d.memos.some((m) => m.name === 'メモ' + n)) n++;
+  const m = { id: uid(), name: 'メモ' + n, text: '' };
+  smFlush(); d.memos.push(m); d.active = m.id; SM.sel = null;
+  smSave(); renderSideMemo(); SM.ce?.focus();
+}
+async function renameSideMemo(m) {
+  const v = await dialog({ title: 'メモの名前を変更', fields: [{ key: 'name', label: '名前', value: m.name, maxlength: 30 }], ok: '変更' });
+  if (!v) return;
+  m.name = v.name.trim() || m.name; smSave(); renderSideMemo();
+}
+function deleteSideMemo(m) {
+  const d = SM.data;
+  if (m.text && !confirm(`「${m.name}」を削除しますか？（元に戻せません）`)) return;
+  d.memos = d.memos.filter((x) => x !== m);
+  if (!d.memos.length) d.memos = smDefault().memos;
+  d.active = d.memos[0].id; SM.sel = null;
+  smSave(); renderSideMemo();
+}
+
+/* ===== タブ（PC・iPad）: 複数のメモファイルを開いておいて、押すだけで切り替えられる。ボックスやフォルダが違ってもよい ===== */
+const useTabs = () => device() !== 'phone';
+function loadTabs() { try { return JSON.parse(pref('tabs', '[]')).filter((x) => typeof x === 'string'); } catch { return []; } }
+function saveTabs() { setPref('tabs', JSON.stringify(S.tabs)); }
+function addTab(id) {
+  if (!useTabs() || S.tabs.includes(id)) return;
+  const cur = S.tabs.indexOf(S.activeTab);
+  S.tabs.splice(cur < 0 ? S.tabs.length : cur + 1, 0, id);     // いま開いているタブのとなりに
+  saveTabs();
+}
+function closeTab(id) {
+  const i = S.tabs.indexOf(id);
+  if (i < 0) return;
+  S.tabs.splice(i, 1); saveTabs();
+  delete S.tabState[id];
+  const r = S.route;
+  if (r.name === 'file' && r.fileId === id) {
+    const next = S.tabs[Math.min(i, S.tabs.length - 1)];
+    if (next) go('#/f/' + next);
+    else go(ED?.back || NV?.back || '#/');
+  } else renderTabs();
+}
+function renderTabs() {
+  let bar = $('#tabbar');
+  if (!bar) { bar = el('div', { id: 'tabbar', class: 'tabbar', role: 'tablist', 'aria-label': '開いているメモファイル' }); $('.shell').before(bar); }
+  S.tabs = S.tabs.filter((id) => fileAlive(fileById(id)));
+  const r = S.route, active = r.name === 'file' && !S.query.trim() ? r.fileId : null;
+  S.activeTab = active;
+  const show = useTabs() && S.tabs.length > 0;
+  document.body.classList.toggle('has-tabs', show);
+  if (!show) { bar.replaceChildren(); return; }
+  bar.replaceChildren(...S.tabs.map((id) => {
+    const f = fileById(id);
+    const fo = liveFoldersOfFile(f)[0], b = fo && liveBoxesOfFolder(fo)[0];
+    const on = id === active;
+    return el('div', { class: 'tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false', title: `${f.name}\n${b ? boxName(b) : ''} › ${fo?.name || ''}`,
+      onclick: () => { if (!on) go('#/f/' + id); },
+      onauxclick: (e) => { if (e.button === 1) { e.preventDefault(); closeTab(id); } } },
+    icon('file'), el('span', { class: 'tab-name', text: f.name || '無題のメモ' }),
+    el('button', { class: 'tab-x', type: 'button', title: 'タブを閉じる', 'aria-label': `${f.name} のタブを閉じる`, onclick: (e) => { e.stopPropagation(); closeTab(id); } }, icon('close')));
+  }));
+  bar.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 /* --- ページの拡大・縮小 --- */
 const ZOOMS = [0.25, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -1961,6 +2240,7 @@ function closeEditor() {
   if (!ED) return;
   document.activeElement?.blur?.();
   if (!ED) return;
+  S.tabState[ED.file.id] = { top: ED.scroller.scrollTop, left: ED.scroller.scrollLeft };   // タブで戻ったときのために
   if (ED.commitT) commit();
   flushSave();
   ED = null;
@@ -2254,7 +2534,8 @@ function renderSub() {
       hint(ED.eraser.mode === 'part' ? 'なぞった部分だけ消えます' : 'ふれた線をまるごと消します'),
       el('button', { class: 'btn small', type: 'button', text: '見えているページの書き込みを全部消す', onclick: () => {
         const p = currentPage().page;
-        const keep = p.strokes.filter((x) => x.locked);
+        const vis = visOf(p);
+        const keep = p.strokes.filter((x) => x.locked || !vis(x));
         if (keep.length === p.strokes.length) return;
         p.strokes = keep; commit(); renderPage(p);
         toast(keep.length ? '書き込みを消しました（固定したものは残しています）' : '書き込みを消しました', '元に戻す', undo);
@@ -2660,7 +2941,7 @@ function bindEditor(root) {
     const rest = ta.value.slice(ta.selectionEnd);
     it.text = ta.value.slice(0, ta.selectionStart);
     const { h } = dims(page);
-    const nx = { id: uid(), type: 'check', x: it.x, y: Math.round(Math.min(it.y + d.offsetHeight + 2, h - 50)), w: it.w, text: rest, checked: false, size: it.size, color: it.color };
+    const nx = { ...(it.layer ? { layer: it.layer } : {}), id: uid(), type: 'check', x: it.x, y: Math.round(Math.min(it.y + d.offsetHeight + 2, h - 50)), w: it.w, text: rest, checked: false, size: it.size, color: it.color };
     if (it.rot) nx.rot = it.rot;
     page.items.splice(page.items.indexOf(it) + 1, 0, nx);
     ED.editId = null;
@@ -2738,7 +3019,8 @@ function onStageDown(e, stage) {
     if (e.detail >= 2) setTimeout(() => ED?.sub.querySelector('.sub-input')?.focus(), 0);
     return;
   }
-  const hit = [...page.strokes].reverse().find((x) => hitStroke(x, pt, x.width / 2 + 8) || (x.fill && x.pts.length > 2 && inPoly(pt.x, pt.y, x.pts)));
+  const vis = visOf(page);
+  const hit = [...page.strokes].reverse().find((x) => vis(x) && (hitStroke(x, pt, x.width / 2 + 8) || (x.fill && x.pts.length > 2 && inPoly(pt.x, pt.y, x.pts))));
   if (hit) {
     e.preventDefault();
     select(null);
@@ -2790,7 +3072,7 @@ function drawShape(e, stage, page, pt) {
   if (!OPEN_SHAPES.has(kind) && cfg.fill !== 'none') { s.fill = cfg.color; s.fillA = cfg.fill === 'soft' ? 0.22 : 1; }
   if (kind === 'arrow') s.join = 'round';
   const path = strokeEl(s);
-  stage.querySelector('.ink').append(path);
+  layerInk(stage).append(path);
   let end = null;
   track(e, (ev) => {
     const p = loc(ev);
@@ -2809,7 +3091,7 @@ function drawShape(e, stage, page, pt) {
       s.pts = shapePts(kind, [a[0] - hw, a[1] - hh], [a[0] + hw, a[1] + hh], s.width).map((q) => q.map(r1));
       path.setAttribute('d', strokeD(s.pts, true));
     }
-    page.strokes.push(s);
+    page.strokes.push(stamp(s));
     commit();
   });
 }
@@ -2830,7 +3112,7 @@ function createItem(page, type, pt) {
   } else {
     it = { id: uid(), type: 'sticky', x: Math.round(clamp(pt.x - 120, 0, w - 240)), y: Math.round(clamp(pt.y - 20, 0, h - 220)), w: 240, h: 220, text: '', size: 24, color: ED.stickyColor };
   }
-  page.items.push(it);
+  page.items.push(stamp(it));
   renderPage(page);
   select(page.id, it.id);
   if (type === 'sticky') commit();
@@ -3087,7 +3369,7 @@ function drawStroke(e, stage, page, pt) {
   const loc = localizer(stage);
   const s = { id: uid(), kind: ED.tool, color: cfg.color, width: cfg.width, pts: [[r1(pt.x), r1(pt.y)]] };
   const path = strokeEl(s);
-  stage.querySelector('.ink').append(path);
+  layerInk(stage).append(path);
   let straight = null;
   const add = (ev) => {
     const p = loc(ev);
@@ -3111,7 +3393,7 @@ function drawStroke(e, stage, page, pt) {
       else { const b = beautify(s.pts); s.pts = b.pts; if (b.sharp) s.sharp = true; }
       path.setAttribute('d', strokeD(s.pts, s.sharp));
     }
-    page.strokes.push(s);
+    page.strokes.push(stamp(s));
     commit();
   });
 }
@@ -3135,8 +3417,9 @@ function hitStroke(s, p, r) {
 }
 function eraseAt(page, ink, p, R, whole) {
   let changed = false, lockedHit = false;
-  const out = [];
+  const out = [], vis = visOf(page);
   for (const s of page.strokes) {
+    if (!vis(s)) { out.push(s); continue; }                         // 隠したレイヤーの線は消さない
     const r = R + s.width / 2;
     if (!hitStroke(s, p, r)) { out.push(s); continue; }
     if (s.locked) { lockedHit = true; out.push(s); continue; }
@@ -3164,7 +3447,7 @@ function eraseAt(page, ink, p, R, whole) {
 function erase(e, stage, page, pt) {
   const R = ED.eraser.size / 2, whole = ED.eraser.mode === 'stroke';
   const loc = localizer(stage);
-  const ink = stage.querySelector('.ink');
+  const ink = stage.querySelector('.ink.top');
   const cur = svgEl('circle', { class: 'eraser-cursor', cx: pt.x, cy: pt.y, r: R });
   ink.append(cur);
   let changed = false, lockedHit = false;
@@ -3232,7 +3515,7 @@ function startLasso(e, stage, page, pt) {
   if (ED.sel) select(null);
   const loc = localizer(stage);
   const poly = [[pt.x, pt.y]];
-  const ink = stage.querySelector('.ink');
+  const ink = stage.querySelector('.ink.top');
   const path = svgEl('path', { class: 'lasso-path', d: '' });
   const closer = svgEl('path', { class: 'lasso-closer', d: '' });
   ink.append(path, closer);
@@ -3246,16 +3529,18 @@ function startLasso(e, stage, page, pt) {
     closer.setAttribute('d', `M${p.x} ${p.y}L${poly[0][0]} ${poly[0][1]}`);     // 始点と終点を結ぶ線（ここまでが選ぶ範囲）
   }, () => {
     path.remove(); closer.remove();
-    const L = { pageId: page.id, strokes: new Set(), items: new Set() };
+    const L = { pageId: page.id, strokes: new Set(), items: new Set() }, vis = visOf(page);
     if (pathLen(poly) < 12) {                                   // タップ: その場所のものを1つ選ぶ
       if (tapItem) L.items.add(tapItem.dataset.id);
-      else { const s = [...page.strokes].reverse().find((x) => hitStroke(x, pt, x.width / 2 + 8)); if (s) L.strokes.add(s.id); }
+      else { const s = [...page.strokes].reverse().find((x) => vis(x) && hitStroke(x, pt, x.width / 2 + 8)); if (s) L.strokes.add(s.id); }
     } else {
-      // なぞった線を周にして（途中で切れていたら始点と終点を結んで）、その中に少しでも入っているものを全部選ぶ
+      // なぞった線を周にして（途中で切れていたら始点と終点を結んで）、その中に少しでも入っているものを全部選ぶ（隠したレイヤーのものは選ばない）
       for (const s of page.strokes) {
+        if (!vis(s)) continue;
         if (densify(s.pts, 4).some((q) => inPoly(q[0], q[1], poly)) || (s.fill && s.pts.length > 2 && poly.some((q) => inPoly(q[0], q[1], s.pts)))) L.strokes.add(s.id);
       }
       for (const it of page.items) {
+        if (!vis(it)) continue;
         const h = itemH(it), x1 = it.x + it.w, y1 = it.y + h;
         const probe = [];
         for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) probe.push([it.x + (it.w * i) / 4, it.y + (h * j) / 4]);
@@ -3437,7 +3722,7 @@ async function addFuncItem(type) {
   const { w } = dims(cur.page);
   it.x = Math.round(clamp(cur.cx - it.w / 2, 0, w - 60));
   it.y = Math.round(cur.cy - 30);
-  cur.page.items.push(it);
+  cur.page.items.push(stamp(it));
   setTool('select');
   commit(); renderPage(cur.page); select(cur.page.id, it.id);
   if (type === 'check') startEditing(cur.page, it);
@@ -3473,7 +3758,7 @@ async function addImages(files, page, pt) {
     const it = { id: uid(), type: 'image', imageId: id, w: Math.round(w), h: Math.round(h), x: 0, y: 0 };
     it.x = Math.round(clamp(cur.cx - w / 2 + n * 24, 0, W - 40));
     it.y = Math.round(clamp(cur.cy - h / 2 + n * 24, 0, H - 40));
-    cur.page.items.push(it); last = it; n++;
+    cur.page.items.push(stamp(it)); last = it; n++;
   }
   if (!last) { if (files.length) toast('画像ファイルを選んでください'); return; }
   if (!ED) return;
@@ -3485,7 +3770,7 @@ function addPastedText(text) {
   if (ED?.view) return;
   const { page, cx, cy } = currentPage();
   const it = { id: uid(), type: 'text', x: Math.round(cx - 250), y: Math.round(cy - 40), w: 500, text, size: ED.textSize, color: ED.textColor };
-  page.items.push(it);
+  page.items.push(stamp(it));
   commit(); renderPage(page); select(page.id, it.id); renderNav();
 }
 
@@ -3621,7 +3906,8 @@ async function exportData() {
     if (!used.has(rec.id)) continue;
     images.push({ id: rec.id, name: rec.name, type: rec.type, created: rec.created, data: await blobToDataURL(rec.blob) });
   }
-  const data = { app: 'my-notebook', version: 2, exportedAt: new Date().toISOString(), boxes: S.boxes, folders: S.folders, files: S.files, images };
+  smFlush();
+  const data = { app: 'my-notebook', version: 2, exportedAt: new Date().toISOString(), boxes: S.boxes, folders: S.folders, files: S.files, images, sideMemos: SM.data };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = el('a', { href: URL.createObjectURL(blob), download: `my-notebook-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a); a.click(); a.remove();
@@ -3659,6 +3945,7 @@ async function importData(file) {
     await DB.putMany('boxes', boxes); await DB.putMany('folders', folders); await DB.putMany('files', files);
     if (ED && files.some((f) => f.id === ED.file.id)) { ED = null; }
     merge('boxes', boxes); merge('folders', folders); merge('files', files);
+    if (data.sideMemos?.memos?.length) { SM.data = { ...smDefault(), ...data.sideMemos, key: 'sideMemos' }; await DB.put('meta', SM.data); applySideMemo(); }
     render();
     toast(`メモファイル ${files.length} 個を読み込みました`);
   } catch (err) { saveFailed(err); }
@@ -3678,7 +3965,11 @@ function normFile(f) {
     strokes: Array.isArray(p.strokes) ? p.strokes.filter((s) => Array.isArray(s.pts)) : [],
     conns: Array.isArray(p.conns) ? p.conns.filter((c) => c && c.from && c.to) : [],
   }));
-  return { id: String(f.id || uid()), boxId: String(f.boxId), folderId: String(f.folderId), alsoFolders: Array.isArray(f.alsoFolders) ? f.alsoFolders.map(String) : [], name: String(f.name || '無題のメモ'), pages, created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null };
+  const out = { id: String(f.id || uid()), boxId: String(f.boxId), folderId: String(f.folderId), alsoFolders: Array.isArray(f.alsoFolders) ? f.alsoFolders.map(String) : [], name: String(f.name || '無題のメモ'), pages, created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null };
+  if (f.pinned) out.pinned = true;                                // ピン留め
+  if (Array.isArray(f.tags) && f.tags.length) out.tags = f.tags.map(String);   // メモファイルのタグ
+  if (Array.isArray(f.layers) && f.layers.length) out.layers = f.layers.filter((l) => l && l.id).map((l) => ({ id: String(l.id), name: String(l.name || 'レイヤー'), ...(l.hidden ? { hidden: true } : {}) }));   // レイヤー
+  return out;
 }
 
 /* ===== トースト ===== */
@@ -3728,6 +4019,9 @@ async function init() {
   $('#moreBtn').append(icon('more'));
   if (pref('navMini', '0') === '1') document.body.classList.add('nav-mini');
   applyTheme(); applyLayout(); applyDevice(); applyView();
+  S.tabs = loadTabs();
+  $('#memoBtn').append(icon('notes'), el('span', { text: 'メモ' }));
+  $('#memoBtn').addEventListener('click', () => toggleSideMemo());
   $('#viewBtn').addEventListener('click', toggleView);
 
   $('#navToggle').addEventListener('click', toggleNav);
@@ -3829,12 +4123,13 @@ async function init() {
     const t = ED?.root.querySelector('.tools.floating');
     if (t) placeTools(t, parseFloat(t.style.left), parseFloat(t.style.top));
   });
-  window.addEventListener('beforeunload', () => { if (ED) { if (ED.commitT) commit(); flushSave(); } noteFlush(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ED) flushSave(); noteFlush(); } });
+  window.addEventListener('beforeunload', () => { if (ED) { if (ED.commitT) commit(); flushSave(); } noteFlush(); smFlush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ED) flushSave(); noteFlush(); smFlush(); } });
 
   try {
     const [boxes, folders, files] = await Promise.all([DB.all('boxes'), DB.all('folders'), DB.all('files')]);
     S.boxes = boxes; S.folders = folders; S.files = files.map(normFile);
+    await loadSideMemos();
     await migrateOldNotes();
     navigator.storage?.persist?.().catch(() => {});
     setTimeout(cleanupImages, 5000);
