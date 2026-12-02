@@ -849,8 +849,7 @@ body.editing .main { padding: 0; }
 .ed .stage { touch-action: pan-x pan-y; }
 .ed .lasso-box, .ed .item.selected { touch-action: none; }
 /* ペン（Apple Pencil など）で書くときは、指はスクロールに使う */
-.ed.pen-seen.tool-pen .stage, .ed.pen-seen.tool-marker .stage, .ed.pen-seen.tool-eraser .stage,
-.ed.pen-seen.tool-shape .stage, .ed.pen-seen.tool-lasso .stage { touch-action: pan-x pan-y; }
+/* （Apple Pencil もスクロールに取られないよう、ページの上は touch-action: none のまま。指のスクロールは JavaScript で行う） */
 .ed.pinching .stage, .ed.pinching .item { touch-action: none; }
 
 /* --- スマホ・iPad 共通: 指で操作しやすく --- */
@@ -1282,3 +1281,38 @@ body.sm-open.sm-left .shell, body.sm-open.sm-left .tabbar { margin-right: 0; mar
 .layer-acts { display: flex; flex: none; }
 .layer-acts .icon-btn[disabled] { opacity: .3; cursor: default; }
 .layer-hint { padding: 2px 14px 8px; font-size: 12px; color: var(--muted); }
+
+/* 見るモードの切り替えは、メモファイルを開いているときだけ出す */
+body:not(.editing) #viewBtn { display: none; }
+/* メモファイルを開いている間は、画面全体はスクロールしない（ページの欄の中だけ動く）。上のバーが見えなくならないように */
+html:has(body.editing), body.editing { overflow: hidden; overscroll-behavior: none; }
+body.editing { height: 100vh; height: 100dvh; }
+
+/* ===== ページの外（左右と下の余白）にも書ける ===== */
+.ed .page { overflow: visible; }
+/* ペンなどで書くときは、ページのまわりの余白でもスクロールせずに書ける */
+.ed.tool-pen .pages-scroll, .ed.tool-marker .pages-scroll, .ed.tool-eraser .pages-scroll, .ed.tool-shape .pages-scroll, .ed.tool-lasso .pages-scroll { touch-action: none; }
+.ed.viewing .pages-scroll { touch-action: pan-x pan-y; }
+.mini-label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+/* ===== 2つのメモファイルを並べて見る ===== */
+body.split-on.editing .main { flex: 0 0 var(--split, 50%); min-width: 0; }
+.split-div { flex: none; width: 8px; cursor: col-resize; background: var(--border); touch-action: none; position: relative; }
+.split-div::after { content: ""; position: absolute; left: 2px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--muted); opacity: .5; }
+.split-div:hover { background: var(--accent); }
+.split-pane {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  height: calc(100vh - 64px); height: calc(100dvh - 64px); background: var(--surface-2);
+}
+body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 104px); }
+.split-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.split-title { flex: 1 1 140px; min-width: 0; }
+.split-name { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.split-name .ic { width: 18px; height: 18px; color: var(--accent); }
+.split-where { font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.split-scroll { flex: 1; min-height: 0; overflow: auto; touch-action: pan-x pan-y; }
+.split-pages { margin: 0 auto; padding: 8px 16px 60px; }
+.split-pages .page { position: relative; width: 100%; overflow: hidden; border-radius: 4px; background: #fffefb; box-shadow: 0 0 0 1px var(--border), var(--shadow); }
+.split-pages .page-wrap { margin-top: 10px; }
+.split-head .btn .ic { width: 16px; height: 16px; }
+.item.pdf .lock-badge { display: none !important; }
