@@ -31,6 +31,7 @@ const ICONS = {
   notes: 'M3 18h12v-2H3v2zM3 6v2h18V6H3zm0 7h18v-2H3v2z',
   split: 'M3 5v14h8V5H3zm10 0v14h8V5h-8zm6 12h-4V7h4v10z',
   swap: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
+  calendar: 'M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z',
   phone: 'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
   tablet: 'M18.5 0h-14C3.12 0 2 1.12 2 2.5v19C2 22.88 3.12 24 4.5 24h14c1.38 0 2.5-1.12 2.5-2.5v-19C21 1.12 19.88 0 18.5 0zm-7 23c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm7.5-4H4V3h15v16z',
   laptop: 'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z',
@@ -189,7 +190,7 @@ const SHAPES = [['rect', '四角'], ['round', '角丸'], ['ellipse', '円'], ['t
 const FILLS = [['none', '塗りなし'], ['soft', 'うすく塗る'], ['solid', '塗る']];
 const OPEN_SHAPES = new Set(['line', 'arrow']);
 const TEXTY = new Set(['text', 'sticky', 'check']);
-const ITEM_LABEL = { text: 'テキストボックス', sticky: '付箋', image: '画像', check: 'チェックボックス', select: 'プルダウン', link: 'メモへ移動ボタン' };
+const ITEM_LABEL = { text: 'テキストボックス', sticky: '付箋', image: '画像', check: 'チェックボックス', select: 'プルダウン', link: 'メモへ移動ボタン', calendar: 'カレンダー' };
 const PLACEHOLDER = { text: 'テキストを入力', sticky: '付箋', check: '項目' };
 function newPage(bg = "lined", paper = PAPER_COLORS[0][0], orient = "port", size = "a4", cw, ch) {
   const p = { id: uid(), bg, paper, orient, size, items: [], strokes: [], conns: [] };
@@ -574,7 +575,7 @@ function render() {
     const f = fileById(r.fileId);
     if (!fileAlive(f)) return goHome(true);
     // スマホは文字で書くメモの画面。「ページで開く」を選んだときだけページ（手書き・付箋）の画面
-    if (device() === 'phone' && S.pageViewFor !== f.id) return openNote(f);
+    if (device() === 'phone' && S.pageViewFor !== f.id && !isCal(f)) return openNote(f);   // カレンダーはスマホでもページの画面
     addTab(f.id); renderTabs();
     return openEditor(f);
   }
@@ -641,6 +642,7 @@ function renderBox(main, box, folderId) {
     el('span', { class: 'spacer' }),
     el('button', { class: 'btn paste-btn', type: 'button', title: 'コピーしたボックス・フォルダ・メモファイルをここに貼り付け（Ctrl+V）', onclick: () => pasteHere() }, icon('paste'), '貼り付け'),
     el('button', { class: 'btn paste-btn', type: 'button', title: 'PDF を読み込んで、新しいメモファイルにする（PDF の上に書き込めます）', onclick: () => pickPDF((pf) => importPDF(pf)) }, icon('upload'), 'PDF'),
+    el('button', { class: 'btn paste-btn', type: 'button', title: '新しいカレンダー（1ページに1か月。予定を入れられる）', onclick: () => createCalendar(box, folderId) }, icon('calendar'), 'カレンダー'),
     el('button', { class: 'btn primary', type: 'button', onclick: () => createFile(box, folderId) }, icon('plus'), '新しいメモファイル'));
 
   let body;
@@ -655,7 +657,7 @@ function renderBox(main, box, folderId) {
 
 /* --- 検索結果（#タグ でタグを探せる） --- */
 function fileText(f) {
-  return f.pages.flatMap((p) => [...p.items.flatMap((i) => [i.text || '', i.label || '', ...(i.options || []), ...(i.tags || []).map((t) => '#' + t)]), ...(p.conns || []).map((c) => c.label || '')]).join('\n');
+  return (f.events || []).map((ev) => `${ev.title || ''} ${ev.note || ''}`).concat(f.pages.flatMap((p) => [...p.items.flatMap((i) => [i.text || '', i.label || '', ...(i.options || []), ...(i.tags || []).map((t) => '#' + t)]), ...(p.conns || []).map((c) => c.label || '')])).join('\n');
 }
 function renderSearch(main, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1009,15 +1011,27 @@ function whereEl(f) {
 
 async function createFile(box, folderId) {
   let folders = foldersOf(box.id);
-  const fields = [{ key: 'name', label: 'メモファイルの名前', placeholder: '無題のメモ', maxlength: 80 }];
+  const fields = [
+    { key: 'name', label: 'メモファイルの名前', placeholder: '無題のメモ（カレンダーなら「カレンダー」）', maxlength: 80 },
+    { key: 'kind', type: 'select', label: '種類', value: 'note', options: [['note', 'ノート（自由に書く）'], ['calendar', 'カレンダー（1ページに1か月。予定を入れられる）']] },
+  ];
   if (folderId === 'all') {
     if (!folders.length) { makeFolder(box, 'メモ'); folders = foldersOf(box.id); toast('フォルダ「メモ」を作りました'); }
     fields.push({ key: 'folder', type: 'select', label: '入れるフォルダ', value: folders[0].id, options: folders.map((f) => [f.id, f.name]) });
   }
-  fields.push({ key: 'paper', type: 'select', label: '用紙', value: pref('paper', 'lined'), options: PAPERS });
+  fields.push({ key: 'month', type: 'month', label: 'カレンダーの最初の月（カレンダーのとき）', value: ymd(new Date()).slice(0, 7) });
+  fields.push({ key: 'paper', type: 'select', label: '用紙（ノートのとき）', value: pref('paper', 'lined'), options: PAPERS });
   fields.push({ key: "size", type: "select", label: "サイズ", value: pref("pageSize", "a4"), options: SIZES.filter((s) => s[2]).map(([k, l, w, h]) => [k, `${l}（${w}×${h}）`]) });
   const v = await dialog({ title: '新しいメモファイル', fields, ok: '作成' });
   if (!v) { if (folderId === 'all') render(); return; }
+  if (v.kind === 'calendar') {
+    const fo = v.folder || (folderId !== 'all' ? folderId : foldersOf(box.id)[0]?.id);
+    const cf = newCalendarFile(box, fo, v.name.trim() || 'カレンダー', /^\d{4}-\d{2}$/.test(v.month) ? v.month : null);
+    S.files.push(cf); await put('files', cf);
+    go('#/f/' + cf.id);
+    toast('カレンダーを作りました。日付を押すと予定を追加できます。ページを足すと次の月になります');
+    return;
+  }
   setPref("paper", v.paper); setPref("pageSize", v.size);
   const t = Date.now();
   const f = { id: uid(), boxId: box.id, folderId: v.folder || folderId, name: v.name.trim() || '無題のメモ', pages: [newPage(v.paper, undefined, "port", v.size)], created: t, updated: t };
@@ -1054,6 +1068,8 @@ function cloneFile(f) {
   const t = Date.now();
   const pages = JSON.parse(JSON.stringify(f.pages)).map(remapPage);
   const c = { ...f, alsoFolders: [...(f.alsoFolders || [])], id: uid(), name: f.name + ' のコピー', pages, created: t, updated: t, trashedAt: null };
+  if (f.events) c.events = JSON.parse(JSON.stringify(f.events));
+  if (f.layers) c.layers = JSON.parse(JSON.stringify(f.layers));
   S.files.push(c); put('files', c);
   if (!ED) render();
   toast('コピーを作りました', '開く', () => go('#/f/' + c.id));
@@ -1072,6 +1088,7 @@ function fileMenu(anchor, f) {
     ['moveTo', '別のフォルダへ移動', () => moveFile(f)],
     cur && fileFolderIds(f).includes(cur) && fileFolderIds(f).length > 1 ? ['close', 'このフォルダから外す', () => removeFileFromFolder(f, cur)] : null,
     ['pin', f.pinned ? 'ピン留めを外す' : 'ピン留め（いちばん上に）', () => togglePin(f)],
+    ['download', 'PDF として保存', () => savePDF(f)],
     ['tag', f.tags?.length ? 'タグ: ' + f.tags.map((t) => '#' + t).join(' ') : 'タグを付ける', () => editFileTags(f)],
     ['copy', 'コピー（ほかのボックス・フォルダに貼り付け）', () => copyToClip('file', f)],
     ['copy', 'コピーを作る（ここに複製）', () => cloneFile(f)],
@@ -1118,7 +1135,7 @@ function placeItem(d, it, dx = 0, dy = 0) {
   d.style.left = it.x + 'px';
   d.style.top = it.y + 'px';
   d.style.width = it.w + 'px';
-  if (it.type === "sticky" || it.type === "image" || it.vert) d.style.height = it.h + "px";
+  if (it.type === "sticky" || it.type === "image" || it.type === 'calendar' || it.vert) d.style.height = it.h + "px";
   d.style.transform = (dx || dy ? `translate(${dx}px, ${dy}px) ` : '') + (it.rot ? `rotate(${it.rot}deg)` : '');
 }
 /* 文字を書き換えたとき、チェックの付いた行がずれないように付け直す（前後の変わらない行を手がかりにする） */
@@ -1443,6 +1460,7 @@ function itemEl(it, edit) {
         icon('file'), el('span', { class: 'link-label', text: it.label || t?.name || 'メモファイル' })));
       break;
     }
+    case 'calendar': d.append(calendarEl(it)); break;
     default: d.append(textView(it));
   }
   if (TEXTY.has(it.type)) { const c = tagChips(it); if (c) d.append(c); }
@@ -1481,6 +1499,7 @@ function layerInk(stage) { return stage.querySelector(`.layer[data-layer="${ED ?
 /* --- レイヤーの一覧（レイヤーボタンの下に出る） --- */
 function updateLayerBtn() {
   if (!ED?.layerBtn) return;
+  ED.root.classList.toggle('cal-off', curLayer() !== CAL_LAYER);   // カレンダーのレイヤー以外では、カレンダーは押せない（上に書ける）
   const ls = layersOf(ED.file), cur = ls.find((l) => l.id === curLayer());
   ED.layerBtn.querySelector('.layer-btn-name').textContent = ls.length > 1 ? cur.name : 'レイヤー';
   ED.layerBtn.classList.toggle('multi', ls.length > 1);
@@ -1549,7 +1568,7 @@ function layerItemMenu(anchor, L, layerBtn, changed) {
       else { const s = selected(); if (s) set(s.it); }
       commit(); changed();
     }] : null,
-    ls.length > 1 ? ['trash', 'このレイヤーを削除（書いたものも消えます）', () => {
+    ls.length > 1 && L.id !== CAL_LAYER ? ['trash', 'このレイヤーを削除（書いたものも消えます）', () => {
       const sum = layerSummary(f, L);
       if (sum.count && !confirm(`「${L.name}」と、そこに書いたもの（${sum.count}個）を削除しますか？`)) return;
       for (const p of f.pages) { p.items = p.items.filter((x) => lid(x, ls) !== L.id); p.strokes = p.strokes.filter((x) => lid(x, ls) !== L.id); }
@@ -2011,12 +2030,14 @@ function closeNote() {
 function noteMenu(anchor, f, openPages) {
   if (S.view) return menu(anchor, [
     ['draw', 'ページで見る（手書き・付箋）', openPages],
+    ['download', 'PDF として保存', () => savePDF(f)],
     ['edit', '編集モードにする', toggleView],
     [DEVICES.find((x) => x[0] === device())[1], '使う端末を変える', () => chooseDevice()],
   ]);
   menu(anchor, [
     ['eye', '見るモードにする（編集できない）', toggleView],
     ['draw', 'ページで開く（手書き・付箋）', openPages],
+    ['download', 'PDF として保存', () => savePDF(f)],
     ['moveTo', '別のフォルダへ移動', () => moveFile(f)],
     ['copy', 'コピーを作る', () => cloneFile(f)],
     [DEVICES.find((x) => x[0] === device())[1], '使う端末を変える', () => chooseDevice()],
@@ -2054,6 +2075,7 @@ function openEditor(file) {
     view: S.view,
   };
   loadToolPrefs();
+  if (isCal(file)) ED.layer = CAL_LAYER;                             // カレンダーは、はじめは予定を足せるカレンダーのレイヤー
   const nameInput = el('input', { class: 'ed-name', value: file.name, maxlength: 80, 'aria-label': 'メモファイルの名前', placeholder: '無題のメモ' });
   if (ED.view) nameInput.readOnly = true;
   nameInput.addEventListener('input', () => { if (ED.view) return; file.name = nameInput.value; scheduleSave(); const t = $('#tabbar .tab.on .tab-name'); if (t) t.textContent = file.name || '無題のメモ'; });
@@ -2229,6 +2251,179 @@ function scrollToPage(p) {
 }
 /* メモファイルを開いている間は、画面全体（ヘッダーごと）がずれないようにする */
 window.addEventListener('scroll', () => { if (document.body.classList.contains('editing') && (scrollX || scrollY)) window.scrollTo(0, 0); }, { passive: true });
+
+/* ===== カレンダー: 「カレンダー」のメモファイルは、1ページに1か月のカレンダーを貼ったもの。ページを足すと次の月 =====
+   予定はメモファイルの events に入れる（どの月のページにも出る）。カレンダーは「カレンダー」レイヤーにあり、
+   そのレイヤーを選んでいるときだけ予定を足したり変えたりできる（ほかのレイヤーでは、カレンダーの上に自由に書ける） */
+const CAL_LAYER = 'cal';
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const EV_COLORS = [['#2f6fd6', '青'], ['#d64535', '赤'], ['#1f9d6b', '緑'], ['#e8890c', 'オレンジ'], ['#8e44ad', '紫'], ['#d14d8b', 'ピンク'], ['#6b7280', 'グレー']];
+const REPEATS = [['', 'くり返さない'], ['weekly', '毎週'], ['monthly', '毎月'], ['yearly', '毎年']];
+const pad2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const isCal = (f) => f?.kind === 'calendar';
+function calPage(ym) {
+  const page = newPage('plain', '#ffffff', 'land', 'a4');
+  const { w, h } = dims(page);
+  page.items.push({ id: uid(), type: 'calendar', ym, x: 30, y: 30, w: w - 60, h: h - 60, locked: true, layer: CAL_LAYER });
+  return page;
+}
+function nextYm(ym, k = 1) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; }
+function calYms(f) { return f.pages.flatMap((p) => p.items.filter((i) => i.type === 'calendar').map((i) => i.ym)).sort(); }
+function newCalendarFile(box, folderId, name, startYm) {
+  const t = Date.now();
+  return {
+    id: uid(), boxId: box.id, folderId, name: name || 'カレンダー', kind: 'calendar', events: [],
+    layers: [{ id: CAL_LAYER, name: 'カレンダー' }, { id: BASE_LAYER, name: 'レイヤー1' }],
+    pages: [calPage(startYm || ymd(new Date()).slice(0, 7))], created: t, updated: t,
+  };
+}
+async function createCalendar(box, folderId) {
+  if (!folderId || folderId === 'all') folderId = foldersOf(box.id)[0]?.id || makeFolder(box, 'メモ').id;
+  const f = newCalendarFile(box, folderId);
+  S.files.push(f); await put('files', f);
+  go('#/f/' + f.id);
+  toast('カレンダーを作りました。日付を押すと予定を追加できます。ページを足すと次の月になります');
+}
+/* その日にある予定（くり返しも含む）。時間の決まったものは時間順 */
+function eventsOn(f, date) {
+  const d = new Date(date + 'T00:00:00');
+  const out = (f.events || []).filter((ev) => {
+    if (ev.date === date) return true;
+    if (!ev.repeat || ev.date > date) return false;
+    const s = new Date(ev.date + 'T00:00:00');
+    if (ev.repeat === 'weekly') return s.getDay() === d.getDay();
+    if (ev.repeat === 'monthly') return s.getDate() === d.getDate();
+    if (ev.repeat === 'yearly') return s.getDate() === d.getDate() && s.getMonth() === d.getMonth();
+    return false;
+  });
+  return out.sort((a, b) => (a.start ? 1 : 0) - (b.start ? 1 : 0) || String(a.start || '').localeCompare(String(b.start || '')));
+}
+function evTime(ev) { return ev.start ? ev.start + (ev.end ? '〜' + ev.end : '') : '終日'; }
+/* 1か月分のカレンダー（ページに貼るもの） */
+function calendarEl(it) {
+  const f = ED?.file.pages.some((p) => p.items.includes(it)) ? ED.file : S.files.find((x) => x.pages.some((p) => p.items.includes(it)));
+  const [y, m] = String(it.ym || '').split('-').map(Number);
+  const first = new Date(y, m - 1, 1), today = ymd(new Date());
+  const start = new Date(y, m - 1, 1 - first.getDay());
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), ds = ymd(d);
+    const evs = f ? eventsOn(f, ds) : [];
+    const shown = evs.slice(0, 3);
+    cells.push(el('div', { class: 'cal-day' + (d.getMonth() !== m - 1 ? ' other' : '') + (ds === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''), dataset: { date: ds } },
+      el('span', { class: 'cal-num', text: d.getDate() }),
+      shown.map((ev) => el('div', { class: 'cal-ev' + (ev.start ? '' : ' allday'), dataset: { ev: ev.id }, style: `--ev:${ev.color || EV_COLORS[0][0]}`, title: `${evTime(ev)} ${ev.title}` },
+        ev.start ? el('span', { class: 'cal-ev-t', text: ev.start }) : null, el('span', { class: 'cal-ev-n', text: ev.title || '（名前なし）' }))),
+      evs.length > shown.length ? el('div', { class: 'cal-more', text: `ほか ${evs.length - shown.length} 件` }) : null));
+  }
+  return el('div', { class: 'cal' },
+    el('div', { class: 'cal-head' }, el('span', { class: 'cal-y', text: `${y}年` }), el('span', { class: 'cal-m', text: `${m}月` })),
+    el('div', { class: 'cal-grid' }, WEEK.map((w, i) => el('div', { class: 'cal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''), text: w })), cells));
+}
+/* カレンダーを押したとき（カレンダーのレイヤーを選んでいるときだけ） */
+function calTap(e, page) {
+  track(e, () => {}, (ev) => {
+    if (ev.type === 'pointercancel' || !ED) return;
+    swallowNextClick();                                            // 指・マウスを離したあとのクリックで、出したものがすぐ閉じないように
+    const t = document.elementFromPoint(ev.clientX, ev.clientY) || e.target;
+    const chip = t.closest?.('.cal-ev'), cell = t.closest?.('.cal-day');
+    if (chip) { editEvent(chip.dataset.ev, cell?.dataset.date); return; }
+    if (cell) dayPopover(cell, cell.dataset.date);
+  });
+}
+function fmtDay(date) { const d = new Date(date + 'T00:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; }
+function dayPopover(anchor, date) {
+  const f = ED.file, evs = eventsOn(f, date);
+  showPopover(anchor, [
+    el('div', { class: 'pop-title', text: fmtDay(date) }),
+    evs.length ? el('div', { class: 'day-list' }, evs.map((ev) => el('div', { class: 'day-ev' },
+      el('span', { class: 'day-dot', style: `background:${ev.color || EV_COLORS[0][0]}` }),
+      el('button', { class: 'day-ev-main', type: 'button', onclick: () => { closePopover(); editEvent(ev.id, date); } },
+        el('span', { class: 'day-ev-t', text: evTime(ev) }), el('span', { class: 'day-ev-n', text: ev.title || '（名前なし）' }),
+        ev.repeat ? el('span', { class: 'day-ev-r', text: REPEATS.find((r) => r[0] === ev.repeat)?.[1] }) : null,
+        ev.note ? el('span', { class: 'day-ev-note', text: ev.note }) : null),
+      el('button', { class: 'icon-btn sm', type: 'button', title: 'この予定を削除', onclick: () => { closePopover(); deleteEvent(ev.id); } }, icon('trash')))))
+      : el('div', { class: 'day-empty', text: '予定はありません' }),
+    el('button', { class: 'menu-item', type: 'button', onclick: () => { closePopover(); editEvent(null, date); } }, icon('plus'), '予定を追加'),
+  ], 'day-pop');
+}
+async function editEvent(id, date) {
+  const f = ED.file;
+  f.events ||= [];
+  const ev = id ? f.events.find((x) => x.id === id) : null;
+  const v = await dialog({
+    title: ev ? '予定を変更' : `予定を追加（${fmtDay(date)}）`,
+    fields: [
+      { key: 'title', label: 'タイトル', value: ev?.title || '', placeholder: '例: 会議', maxlength: 60 },
+      { key: 'date', type: 'date', label: '日付', value: ev?.date || date },
+      { key: 'kind', type: 'select', label: '時間', value: ev?.start ? 'time' : 'allday', options: [['allday', '終日'], ['time', '時間を決める（下で入れる）']] },
+      { key: 'start', type: 'time', label: '開始', value: ev?.start || '10:00' },
+      { key: 'end', type: 'time', label: '終了', value: ev?.end || '11:00' },
+      { key: 'color', type: 'select', label: '色', value: ev?.color || EV_COLORS[0][0], options: EV_COLORS },
+      { key: 'repeat', type: 'select', label: 'くり返し', value: ev?.repeat || '', options: REPEATS },
+      { key: 'note', type: 'textarea', label: 'メモ', value: ev?.note || '' },
+    ],
+    ok: ev ? '保存' : '追加',
+  });
+  if (!v || !ED || ED.file !== f) return;
+  const out = { id: ev?.id || uid(), title: v.title.trim(), date: v.date || date, color: v.color };
+  if (v.kind === 'time' && v.start) { out.start = v.start; if (v.end && v.end > v.start) out.end = v.end; }
+  if (v.repeat) out.repeat = v.repeat;
+  if (v.note.trim()) out.note = v.note.trim();
+  if (ev) f.events[f.events.indexOf(ev)] = out; else f.events.push(out);
+  scheduleSave(); redrawCalendars();
+  toast(ev ? '予定を変更しました' : `${fmtDay(out.date)}に「${out.title || '（名前なし）'}」を追加しました`);
+}
+function deleteEvent(id) {
+  const f = ED.file, ev = f.events?.find((x) => x.id === id);
+  if (!ev) return;
+  f.events = f.events.filter((x) => x !== ev);
+  scheduleSave(); redrawCalendars();
+  toast(`「${ev.title || '（名前なし）'}」を削除しました`, '元に戻す', () => { if (ED?.file === f) { f.events.push(ev); scheduleSave(); redrawCalendars(); } });
+}
+function redrawCalendars() {
+  if (!ED) return;
+  for (const p of ED.file.pages) if (p.items.some((i) => i.type === 'calendar')) renderPage(p);
+}
+/* カレンダーで、今日の月のページへ */
+function gotoToday() {
+  const ym = ymd(new Date()).slice(0, 7);
+  const p = ED.file.pages.find((pg) => pg.items.some((i) => i.type === 'calendar' && i.ym === ym));
+  if (p) scrollToPage(p); else toast('今月のページがありません（ページを足すと次の月が増えます）');
+}
+
+/* ===== PDF として保存: ブラウザの印刷を使う（印刷の画面で「PDF に保存」を選ぶ）。文字はきれいなまま =====
+   1ページを A4 の1枚に（横長のページは横向き）。見えなくしたレイヤーは入れない */
+async function savePDF(f) {
+  closePopover();
+  if (ED?.file === f) { if (ED.commitT) commit(); flushSave(); }
+  if (NV?.file === f) noteFlush();
+  document.getElementById('printRoot')?.remove();
+  const A4 = { w: 794, h: 1123 };                                     // A4 を CSS の px で（96dpi）
+  const root = el('div', { id: 'printRoot', 'aria-hidden': 'true' });
+  for (const p of f.pages) {
+    const { w, h } = dims(p), land = w > h;
+    const pw = land ? A4.h : A4.w, ph = land ? A4.w : A4.h;
+    const k = Math.min(pw / w, ph / h);
+    const st = buildStage(p, false);
+    st.style.transform = `scale(${k})`; st.style.setProperty('--inv', String(1 / k));
+    root.append(el('div', { class: 'print-page' + (land ? ' land' : '') },
+      el('div', { class: 'print-frame', style: `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px` }, st)));
+  }
+  document.body.append(root);
+  toast('PDF を準備しています…');
+  // 画像が読み込まれるまで待つ
+  const imgs = [...root.querySelectorAll('img')];
+  await Promise.race([Promise.all(imgs.map((im) => (im.complete && im.src ? Promise.resolve() : new Promise((r) => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); })))), new Promise((r) => setTimeout(r, 8000))]);
+  for (const st of root.querySelectorAll('.stage')) { const pg = f.pages.find((x) => x.id === st.dataset.page); if (pg?.conns?.length) drawConns(st, pg); }
+  const title = document.title;
+  document.title = f.name || 'メモ';                                     // 保存するときのファイル名になる
+  const done = () => { document.title = title; root.remove(); removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  toast('印刷の画面で「PDF に保存」（iPhone・iPad は共有ボタン →「ファイルに保存」）を選んでください');
+  setTimeout(() => window.print(), 50);
+}
 
 /* ===== 2つのメモファイルを並べて見る（PC・iPad）: 左で編集、右は見るだけ（「入れ替える」で左右を入れ替え） ===== */
 function splitFile() { const f = S.split && fileById(S.split); return fileAlive(f) && f.id !== ED?.file.id ? f : null; }
@@ -2574,7 +2769,10 @@ function autosizeText(ta) {
 }
 function addPage(i) {
   const src = ED.file.pages[i];
-  const p = newPage(src?.bg || "lined", src?.paper, src?.orient, src?.size, src?.cw, src?.ch);
+  const yms = isCal(ED.file) ? calYms(ED.file) : [];
+  // カレンダーのメモファイルは、いちばん後ろの月の次の月のカレンダー（ページはいちばん後ろに）
+  if (yms.length) { i = ED.file.pages.length - 1; }
+  const p = yms.length ? calPage(nextYm(yms[yms.length - 1])) : newPage(src?.bg || "lined", src?.paper, src?.orient, src?.size, src?.cw, src?.ch);
   ED.file.pages.splice(i + 1, 0, p);
   commit(); renderPages();
   scrollToPage(p);
@@ -2665,13 +2863,16 @@ function editorMenu(anchor) {
   const f = ED.file;
   if (ED.view) return menu(anchor, [
     ['edit', '編集モードにする', toggleView],
+    ['download', 'PDF として保存', () => savePDF(f)],
     [DEVICES.find((x) => x[0] === device())[1], '使う端末を変える', () => chooseDevice()],
   ]);
   menu(anchor, [
     ['eye', '見るモードにする（編集できない）', toggleView],
+    isCal(f) ? ['calendar', '今月のページへ', gotoToday] : null,
     useTabs() ? ['split', splitFile() ? '並べて見るメモファイルを変える' : 'ほかのメモファイルを右に並べて見る', chooseSplit] : null,
     splitFile() ? ['close', '並べて表示をやめる', () => openSplit(null)] : null,
     ['paste', '貼り付け（コピーしたもの）', pasteFromMenu],
+    ['download', 'PDF として保存', () => savePDF(f)],
     ['upload', 'PDF を読み込む（後ろにページを追加）', () => pickPDF((pf) => importPDF(pf, f))],
     ['addPage', 'ページを追加', () => addPage(f.pages.length - 1)],
     ['edit', '名前を変更', () => renameFile(f)],
@@ -3284,7 +3485,9 @@ function onStageDown(e, stage) {
   if (lb && ED.lasso?.pageId === page.id && (tool === 'lasso' || tool === 'select')) { e.preventDefault(); return lassoTransform(e, stage, page, pt, lb); }
   if (tool === 'lasso') { e.preventDefault(); return startLasso(e, stage, page, pt); }
   if (e.target.closest('.tag') && !e.target.closest('.editing')) return;
-  const d = e.target.closest('.item');
+  const calD = e.target.closest('.item-calendar');
+  if (calD && curLayer() === CAL_LAYER) { e.preventDefault(); if (ED.lasso) clearLasso(); select(null); return calTap(e, page); }   // カレンダー: 日付・予定を押す
+  const d = calD ? null : e.target.closest('.item');            // （カレンダーそのものは選んだり動かしたりしない）
   if (d) { if (ED.lasso) clearLasso(); return onItemDown(e, stage, page, d, pt); }
   const busy = !!(ED.editId || ED.sel || ED.lasso);
   if (document.activeElement?.closest?.('.stage')) document.activeElement.blur();
@@ -3830,7 +4033,7 @@ function startLasso(e, stage, page, pt) {
         if (densify(s.pts, 4).some((q) => inPoly(q[0], q[1], poly)) || (s.fill && s.pts.length > 2 && poly.some((q) => inPoly(q[0], q[1], s.pts)))) L.strokes.add(s.id);
       }
       for (const it of page.items) {
-        if (!vis(it)) continue;
+        if (!vis(it) || it.type === 'calendar') continue;
         const h = itemH(it), x1 = it.x + it.w, y1 = it.y + h;
         const probe = [];
         for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) probe.push([it.x + (it.w * i) / 4, it.y + (h * j) / 4]);
@@ -4112,6 +4315,7 @@ function dialog({ title, note, fields, ok = 'OK' }) {
       }
       if (f.type === 'select') inp = el('select', { class: 'field-input' }, f.options.map(([v, l]) => el('option', { value: v, text: l, selected: v === f.value })));
       else if (f.type === 'textarea') inp = el('textarea', { class: 'field-input', rows: 6, value: f.value || '' });
+      else if (f.type === 'date' || f.type === 'time' || f.type === 'month') inp = el('input', { class: 'field-input', type: f.type, value: f.value || '' });
       else inp = el('input', { class: 'field-input', value: f.value || '', placeholder: f.placeholder || '', maxlength: f.maxlength || 80 });
       inputs[f.key] = inp;
       return el('label', { class: 'field' }, el('span', { class: 'field-label', text: f.label }),
@@ -4258,6 +4462,7 @@ function normFile(f) {
   }));
   const out = { id: String(f.id || uid()), boxId: String(f.boxId), folderId: String(f.folderId), alsoFolders: Array.isArray(f.alsoFolders) ? f.alsoFolders.map(String) : [], name: String(f.name || '無題のメモ'), pages, created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null };
   if (f.pinned) out.pinned = true;                                // ピン留め
+  if (f.kind === 'calendar') { out.kind = 'calendar'; out.events = Array.isArray(f.events) ? f.events.filter((e) => e && e.id && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) : []; }   // カレンダーと予定
   if (Array.isArray(f.tags) && f.tags.length) out.tags = f.tags.map(String);   // メモファイルのタグ
   if (Array.isArray(f.layers) && f.layers.length) out.layers = f.layers.filter((l) => l && l.id).map((l) => ({ id: String(l.id), name: String(l.name || 'レイヤー'), ...(l.hidden ? { hidden: true } : {}) }));   // レイヤー
   return out;

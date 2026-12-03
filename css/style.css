@@ -1316,3 +1316,62 @@ body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 1
 .split-pages .page-wrap { margin-top: 10px; }
 .split-head .btn .ic { width: 16px; height: 16px; }
 .item.pdf .lock-badge { display: none !important; }
+
+/* ===== カレンダー ===== */
+.item-calendar { background: #fff; border-radius: 10px; box-shadow: 0 0 0 1.5px #cfd6df; overflow: hidden; color: #222; }
+.item-calendar .lock-badge { display: none !important; }
+.ed.cal-off .item-calendar { pointer-events: none !important; }        /* ほかのレイヤーでは押せない（上に書ける） */
+.ed:not(.cal-off):not(.viewing) .item-calendar .cal-day { cursor: pointer; }
+.ed:not(.cal-off):not(.viewing) .item-calendar .cal-day:hover { background: #f3f7ff; }
+.cal { display: flex; flex-direction: column; width: 100%; height: 100%; font-family: var(--font); }
+.cal-head { display: flex; align-items: baseline; gap: 12px; height: 70px; padding: 10px 22px 0; }
+.cal-y { font-size: 26px; color: #6b7280; font-weight: 600; }
+.cal-m { font-size: 44px; font-weight: 800; letter-spacing: .02em; }
+.cal-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 34px repeat(6, 1fr); border-top: 1.5px solid #cfd6df; }
+.cal-wd { display: grid; place-items: center; font-size: 17px; font-weight: 700; color: #4b5563; background: #f6f7f9; border-bottom: 1.5px solid #cfd6df; }
+.cal-wd.sun, .cal-day.sun .cal-num { color: #d64535; }
+.cal-wd.sat, .cal-day.sat .cal-num { color: #2f6fd6; }
+.cal-day { position: relative; min-width: 0; padding: 4px 5px; overflow: hidden; border-right: 1px solid #e3e7ec; border-bottom: 1px solid #e3e7ec; }
+.cal-day:nth-child(7n) { border-right: 0; }
+.cal-day.other { background: #fafafa; }
+.cal-day.other .cal-num { opacity: .4; }
+.cal-num { display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin-bottom: 2px; border-radius: 15px; font-size: 18px; font-weight: 700; }
+.cal-day.today .cal-num { background: #d64535; color: #fff !important; }
+.cal-ev { display: flex; gap: 4px; align-items: center; margin-top: 2px; padding: 1px 6px; border-radius: 5px; font-size: 15px; line-height: 1.4; white-space: nowrap; overflow: hidden;
+  background: color-mix(in srgb, var(--ev) 16%, #fff); color: #222; border-left: 4px solid var(--ev); }
+.cal-ev.allday { background: var(--ev); color: #fff; border-left: 0; }
+.cal-ev-t { flex: none; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--ev) 80%, #000); }
+.cal-ev-n { overflow: hidden; text-overflow: ellipsis; }
+.cal-more { margin-top: 2px; font-size: 13px; color: #6b7280; padding-left: 4px; }
+/* 1日の予定（日付を押すと出る） */
+.day-pop { width: 320px; }
+.day-list { display: flex; flex-direction: column; gap: 2px; padding: 0 6px 4px; }
+.day-ev { display: flex; align-items: center; gap: 6px; }
+.day-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; margin-left: 6px; }
+.day-ev-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; }
+.day-ev-main:hover { background: var(--hover); }
+.day-ev-t { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-ev-n { font-weight: 700; }
+.day-ev-r { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.day-ev-note { flex-basis: 100%; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+.day-empty { padding: 4px 14px 8px; color: var(--muted); font-size: 13px; }
+
+/* スマホのメモの画面: 「編集・見る」の切り替えはアイコンだけ（名前が見えるように） */
+.dev-phone .view-toggle.ed-view span { display: none; }
+.dev-phone .view-toggle.ed-view { width: 40px; padding: 0; justify-content: center; }
+
+/* ===== PDF として保存（印刷） ===== */
+#printRoot { display: none; }
+@page { size: A4; margin: 0; }
+@page land { size: A4 landscape; margin: 0; }
+@media print {
+  html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
+  body > *:not(#printRoot) { display: none !important; }
+  #printRoot { display: block; }
+  .print-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; break-after: page; display: grid; place-items: center; }
+  .print-page.land { page: land; width: 297mm; height: 210mm; }
+  .print-page:last-child { break-after: auto; }
+  .print-frame { position: relative; overflow: hidden; }
+  .print-frame .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+}
