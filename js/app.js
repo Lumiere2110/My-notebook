@@ -2330,20 +2330,38 @@ function holidaysOf(y) {
 }
 function holidayOn(date) { return holidaysOf(+date.slice(0, 4)).get(date) || ''; }
 /* その日にある予定（くり返しも含む）。時間の決まったものは時間順 */
-function eventsOn(f, date) {
-  const d = new Date(date + 'T00:00:00');
-  const out = (f.events || []).filter((ev) => {
-    if (ev.date === date) return true;
-    if (!ev.repeat || ev.date > date) return false;
-    const s = new Date(ev.date + 'T00:00:00');
-    if (ev.repeat === 'weekly') return s.getDay() === d.getDay();
-    if (ev.repeat === 'monthly') return s.getDate() === d.getDate();
-    if (ev.repeat === 'yearly') return s.getDate() === d.getDate() && s.getMonth() === d.getMonth();
-    return false;
-  });
-  return out.sort((a, b) => (a.start ? 1 : 0) - (b.start ? 1 : 0) || String(a.start || '').localeCompare(String(b.start || '')));
+/* 何日続く予定か（開始日から終了日まで。1日だけなら 0） */
+const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+const evSpan = (ev) => (ev.endDate && ev.endDate > ev.date ? dayDiff(ev.date, ev.endDate) : 0);
+/* その日が、くり返しの予定の「始まる日」か */
+function repeatsStartOn(ev, ds) {
+  if (ev.date === ds) return true;
+  if (!ev.repeat || ev.date > ds) return false;
+  const s = new Date(ev.date + 'T00:00:00'), d = new Date(ds + 'T00:00:00');
+  if (ev.repeat === 'weekly') return s.getDay() === d.getDay();
+  if (ev.repeat === 'monthly') return s.getDate() === d.getDate();
+  if (ev.repeat === 'yearly') return s.getDate() === d.getDate() && s.getMonth() === d.getMonth();
+  return false;
 }
-function evTime(ev) { return ev.start ? ev.start + (ev.end ? '〜' + ev.end : '') : '終日'; }
+/* その日にある予定（くり返しも、何日か続く予定も含む）。{ ev, first, last, k: 何日目か } を返す。終日・続く予定を先に、あとは時間順 */
+function eventsOn(f, date) {
+  const out = [];
+  for (const ev of f.events || []) {
+    const n = evSpan(ev);
+    for (let k = 0; k <= n; k++) {
+      const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() - k);
+      if (repeatsStartOn(ev, ymd(d))) { out.push({ ...ev, k, first: k === 0, last: k === n, span: n }); break; }
+    }
+  }
+  return out.sort((a, b) => (b.span ? 1 : 0) - (a.span ? 1 : 0) || (a.start ? 1 : 0) - (b.start ? 1 : 0) || String(a.start || '').localeCompare(String(b.start || '')));
+}
+function evTime(ev) {
+  const md = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  if (ev.endDate && ev.endDate > ev.date) {                         // 何日か続く予定
+    return ev.start ? `${md(ev.date)} ${ev.start}〜${md(ev.endDate)} ${ev.end || ''}`.trim() : `${md(ev.date)}〜${md(ev.endDate)}（終日）`;
+  }
+  return ev.start ? ev.start + (ev.end ? '〜' + ev.end : '') : '終日';
+}
 /* 1か月分のカレンダー（ページに貼るもの） */
 function calendarEl(it) {
   const f = ED?.file.pages.some((p) => p.items.includes(it)) ? ED.file : S.files.find((x) => x.pages.some((p) => p.items.includes(it)));
@@ -2358,8 +2376,12 @@ function calendarEl(it) {
     const shown = evs.slice(0, hol ? 2 : 3);
     cells.push(el('div', { class: 'cal-day' + (d.getMonth() !== m - 1 ? ' other' : '') + (ds === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : '') + (hol ? ' holiday' : ''), dataset: { date: ds }, title: hol || null },
       el('div', { class: 'cal-top' }, el('span', { class: 'cal-num', text: d.getDate() }), hol ? el('span', { class: 'cal-hol', text: hol }) : null),
-      shown.map((ev) => el('div', { class: 'cal-ev' + (ev.start ? '' : ' allday'), dataset: { ev: ev.id }, style: `--ev:${ev.color || EV_COLORS[0][0]}`, title: `${evTime(ev)} ${ev.title}` },
-        ev.start ? el('span', { class: 'cal-ev-t', text: ev.start }) : null, el('span', { class: 'cal-ev-n', text: ev.title || '（名前なし）' }))),
+      shown.map((ev) => {
+        const multi = ev.span > 0, t = multi ? (ev.first ? ev.start : ev.last ? (ev.end ? '〜' + ev.end : '') : '') : ev.start;
+        return el('div', { class: 'cal-ev' + (ev.start && !multi ? '' : ' allday') + (multi ? ' multi' + (ev.first ? ' first' : '') + (ev.last ? ' last' : '') : ''), dataset: { ev: ev.id }, style: `--ev:${ev.color || EV_COLORS[0][0]}`, title: `${evTime(ev)} ${ev.title}` },
+          t ? el('span', { class: 'cal-ev-t', text: t }) : null,
+          el('span', { class: 'cal-ev-n', text: (multi && !ev.first ? '… ' : '') + (ev.title || '（名前なし）') }));
+      }),
       evs.length > shown.length ? el('div', { class: 'cal-more', text: `ほか ${evs.length - shown.length} 件` }) : null));
   }
   return el('div', { class: 'cal' },
@@ -2401,10 +2423,11 @@ async function editEvent(id, date) {
     title: ev ? '予定を変更' : `予定を追加（${fmtDay(date)}）`,
     fields: [
       { key: 'title', label: 'タイトル', value: ev?.title || '', placeholder: '例: 会議', maxlength: 60 },
-      { key: 'date', type: 'date', label: '日付', value: ev?.date || date },
+      { key: 'date', type: 'date', label: '開始日', value: ev?.date || date },
+      { key: 'endDate', type: 'date', label: '終了日（何日か続く予定は、終わりの日）', value: ev?.endDate || ev?.date || date },
       { key: 'kind', type: 'select', label: '時間', value: ev?.start ? 'time' : 'allday', options: [['allday', '終日'], ['time', '時間を決める（下で入れる）']] },
-      { key: 'start', type: 'time', label: '開始', value: ev?.start || '10:00' },
-      { key: 'end', type: 'time', label: '終了', value: ev?.end || '11:00' },
+      { key: 'start', type: 'time', label: '開始時刻（開始日の）', value: ev?.start || '10:00' },
+      { key: 'end', type: 'time', label: '終了時刻（終了日の）', value: ev?.end || '11:00' },
       { key: 'color', type: 'select', label: '色', value: ev?.color || EV_COLORS[0][0], options: EV_COLORS },
       { key: 'repeat', type: 'select', label: 'くり返し', value: ev?.repeat || '', options: REPEATS },
       { key: 'note', type: 'textarea', label: 'メモ', value: ev?.note || '' },
@@ -2413,7 +2436,8 @@ async function editEvent(id, date) {
   });
   if (!v || !ED || ED.file !== f) return;
   const out = { id: ev?.id || uid(), title: v.title.trim(), date: v.date || date, color: v.color };
-  if (v.kind === 'time' && v.start) { out.start = v.start; if (v.end && v.end > v.start) out.end = v.end; }
+  if (v.endDate && v.endDate > out.date) out.endDate = v.endDate;     // 終了日が開始日より前なら、1日だけの予定にする
+  if (v.kind === 'time' && v.start) { out.start = v.start; if (v.end && (out.endDate || v.end > v.start)) out.end = v.end; }
   if (v.repeat) out.repeat = v.repeat;
   if (v.note.trim()) out.note = v.note.trim();
   if (ev) f.events[f.events.indexOf(ev)] = out; else f.events.push(out);

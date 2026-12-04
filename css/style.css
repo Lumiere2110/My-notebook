@@ -1399,3 +1399,9 @@ body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 1
 /* 長いダイアログ（予定の入力・同期の手順など）は、中をスクロールして下のボタンまで届くように */
 .modal.dialog { overflow-y: auto; overscroll-behavior: contain; }
 .sync-dialog { max-width: 520px; }
+/* 何日か続く予定: つながった帯に見えるように */
+.cal-ev.multi { border-radius: 0; margin-left: -5px; margin-right: -5px; padding-left: 10px; }
+.cal-ev.multi.first { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: 0; padding-left: 6px; }
+.cal-ev.multi.last { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: 0; }
+.cal-ev.multi:not(.first) .cal-ev-n { opacity: .85; }
+.cal-ev.allday .cal-ev-t { color: #fff; opacity: .9; }
