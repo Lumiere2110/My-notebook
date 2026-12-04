@@ -32,6 +32,10 @@ const ICONS = {
   split: 'M3 5v14h8V5H3zm10 0v14h8V5h-8zm6 12h-4V7h4v10z',
   swap: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
   calendar: 'M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+  cloudDone: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM10 17l-3.5-3.5 1.41-1.41L10 14.17 15.18 9l1.41 1.41L10 17z',
+  cloudOff: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+  cloudAlert: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM13 17h-2v-2h2v2zm0-4h-2V8h2v5z',
   phone: 'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
   tablet: 'M18.5 0h-14C3.12 0 2 1.12 2 2.5v19C2 22.88 3.12 24 4.5 24h14c1.38 0 2.5-1.12 2.5-2.5v-19C21 1.12 19.88 0 18.5 0zm-7 23c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm7.5-4H4V3h15v16z',
   laptop: 'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z',
@@ -2148,7 +2152,7 @@ async function loadSideMemos() {
   if (!SM.data.memos?.length) SM.data.memos = smDefault().memos;
   applySideMemo();
 }
-function smSave() { clearTimeout(SM.saveT); SM.saveT = setTimeout(() => { SM.saveT = null; DB.put('meta', SM.data).catch(saveFailed); }, 400); }
+function smSave() { if (SM.data) SM.data.rev = Date.now(); clearTimeout(SM.saveT); SM.saveT = setTimeout(() => { SM.saveT = null; DB.put('meta', SM.data).catch(saveFailed); Sync.soon(); }, 400); }
 function smFlush() { if (SM.saveT) { clearTimeout(SM.saveT); SM.saveT = null; DB.put('meta', SM.data).catch(saveFailed); } }
 const smOn = () => device() === 'pc' && SM.data?.open;
 function smActive() { const d = SM.data; return d.memos.find((m) => m.id === d.active) || d.memos[0]; }
@@ -4486,8 +4490,8 @@ async function importData(file) {
     toast(`メモファイル ${files.length} 個を読み込みました`);
   } catch (err) { saveFailed(err); }
 }
-function normBox(b) { const t = Date.now(); return { id: String(b.id || uid()), name: cleanBoxName(b.name) || '名前なし', created: b.created || t, updated: b.updated || t, trashedAt: b.trashedAt || null }; }
-function normFolder(f) { const t = Date.now(); return { id: String(f.id || uid()), boxId: String(f.boxId), name: String(f.name || 'フォルダ'), alsoBoxes: Array.isArray(f.alsoBoxes) ? f.alsoBoxes.map(String) : [], created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null }; }
+function normBox(b) { const t = Date.now(); return { id: String(b.id || uid()), name: cleanBoxName(b.name) || '名前なし', created: b.created || t, updated: b.updated || t, trashedAt: b.trashedAt || null, rev: b.rev || b.updated || 0 }; }
+function normFolder(f) { const t = Date.now(); return { id: String(f.id || uid()), boxId: String(f.boxId), name: String(f.name || 'フォルダ'), alsoBoxes: Array.isArray(f.alsoBoxes) ? f.alsoBoxes.map(String) : [], created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null, rev: f.rev || f.updated || 0 }; }
 function normFile(f) {
   const t = Date.now();
   const pages = (Array.isArray(f.pages) && f.pages.length ? f.pages : [newPage()]).map((p) => ({
@@ -4501,7 +4505,7 @@ function normFile(f) {
     strokes: Array.isArray(p.strokes) ? p.strokes.filter((s) => Array.isArray(s.pts)) : [],
     conns: Array.isArray(p.conns) ? p.conns.filter((c) => c && c.from && c.to) : [],
   }));
-  const out = { id: String(f.id || uid()), boxId: String(f.boxId), folderId: String(f.folderId), alsoFolders: Array.isArray(f.alsoFolders) ? f.alsoFolders.map(String) : [], name: String(f.name || '無題のメモ'), pages, created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null };
+  const out = { id: String(f.id || uid()), boxId: String(f.boxId), folderId: String(f.folderId), alsoFolders: Array.isArray(f.alsoFolders) ? f.alsoFolders.map(String) : [], name: String(f.name || '無題のメモ'), pages, created: f.created || t, updated: f.updated || t, trashedAt: f.trashedAt || null, rev: f.rev || f.updated || 0 };
   if (f.pinned) out.pinned = true;                                // ピン留め
   if (f.kind === 'calendar') { out.kind = 'calendar'; out.events = Array.isArray(f.events) ? f.events.filter((e) => e && e.id && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) : []; }   // カレンダーと予定
   if (Array.isArray(f.tags) && f.tags.length) out.tags = f.tags.map(String);   // メモファイルのタグ
@@ -4575,6 +4579,7 @@ async function init() {
       ['upload', 'バックアップから読み込む', () => $('#importFile').click()],
       ['box', '新しいボックス', createBox],
       ['trash', 'ゴミ箱ボックス', () => { clearSearch(); go('#/trash'); }],
+      ['cloudDone', '同期（Google ドライブ）', () => Sync.openDialog()],
       ['paste', '貼り付け（コピーしたボックスなど）', () => pasteHere()],
       S.route.name === 'file' ? [S.view ? 'edit' : 'eye', S.view ? '編集モードにする' : '見るモードにする（編集できない）', toggleView] : null,
       [DEVICES.find((x) => x[0] === device())[1], '使う端末を変える', () => chooseDevice()],
@@ -4684,6 +4689,7 @@ async function init() {
   S.route = parseRoute();
   render();
   if (!S.device) chooseDevice(true);   // 初めて開いたとき: 使う端末を選んでもらう
+  Sync.init().catch(console.error);    // Google ドライブで同期（オンにしているとき）
   // ホーム画面に追加して、オフラインでも開けるように
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

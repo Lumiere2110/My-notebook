@@ -1381,3 +1381,21 @@ body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 1
 .cal-hol { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: #d64535; }
 .cal-day.holiday .cal-num { color: #d64535; }
 .cal-day.holiday:not(.other) { background: #fff6f5; }
+
+/* ===== Google ドライブで同期 ===== */
+.sync-btn[data-state="ok"] { color: #1f9d6b; }
+.sync-btn[data-state="login"], .sync-btn[data-state="error"] { color: #d64535; }
+.sync-btn[data-state="busy"] .ic { animation: mn-spin 1s linear infinite; color: var(--accent); }
+@keyframes mn-spin { to { transform: rotate(-360deg); } }
+.sync-dialog h2 { display: flex; align-items: center; gap: 8px; }
+.sync-dialog h2 .ic { color: var(--accent); }
+.sync-steps { margin: 6px 0 12px; padding-left: 1.4em; font-size: 14px; line-height: 1.7; }
+.sync-steps code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-size: 13px; user-select: all; }
+.note.small { font-size: 12px; }
+.sync-state { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.sync-state[data-state="ok"] strong { color: #1f9d6b; }
+.sync-state[data-state="error"] strong, .sync-state[data-state="login"] strong { color: #d64535; }
+.sync-dialog .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 長いダイアログ（予定の入力・同期の手順など）は、中をスクロールして下のボタンまで届くように */
+.modal.dialog { overflow-y: auto; overscroll-behavior: contain; }
+.sync-dialog { max-width: 520px; }

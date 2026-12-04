@@ -37,13 +37,22 @@ const DB = (() => {
     });
   }
 
-  return {
+  /* 同期のため: ボックス・フォルダ・メモファイルは、保存するたびに「変えた時刻」（rev）を付ける。
+     完全に消したものは api.onDelete で知らせる（同期で、ほかの端末でも消すため） */
+  const STAMP = new Set(['boxes', 'folders', 'files']);
+  const stamp = (store, v) => { if (STAMP.has(store) && v && typeof v === 'object') v.rev = Date.now(); return v; };
+  const api = {
     open,
     all: (store) => run(store, 'readonly', (s) => s.getAll()),
     get: (store, key) => run(store, 'readonly', (s) => s.get(key)),
-    put: (store, value) => run(store, 'readwrite', (s) => s.put(value)),
-    del: (store, key) => run(store, 'readwrite', (s) => s.delete(key)),
-    putMany: (store, values) => run(store, 'readwrite', (s) => { values.forEach((v) => s.put(v)); }),
-    delMany: (store, keys) => run(store, 'readwrite', (s) => { keys.forEach((k) => s.delete(k)); }),
+    put: (store, value) => { stamp(store, value); api.onChange?.(store); return run(store, 'readwrite', (s) => s.put(value)); },
+    del: (store, key) => { api.onDelete?.(store, [key]); return run(store, 'readwrite', (s) => s.delete(key)); },
+    putMany: (store, values) => { values.forEach((v) => stamp(store, v)); api.onChange?.(store); return run(store, 'readwrite', (s) => { values.forEach((v) => s.put(v)); }); },
+    delMany: (store, keys) => { api.onDelete?.(store, keys); return run(store, 'readwrite', (s) => { keys.forEach((k) => s.delete(k)); }); },
+    // 同期で受け取ったものをそのまま入れる・消す（時刻を付け直さない・知らせない）
+    putManyRaw: (store, values) => run(store, 'readwrite', (s) => { values.forEach((v) => s.put(v)); }),
+    delManyRaw: (store, keys) => run(store, 'readwrite', (s) => { keys.forEach((k) => s.delete(k)); }),
+    onChange: null, onDelete: null,
   };
+  return api;
 })();

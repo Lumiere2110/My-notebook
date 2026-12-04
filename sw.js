@@ -1,8 +1,8 @@
 /* オフラインでも開けるようにするための Service Worker。
    ふだんはネットから最新のファイルを読み、つながらないときは保存しておいたファイルを使う。
    （メモのデータは IndexedDB に入っているので、ここでは扱わない） */
-const CACHE = 'my-notebook-v1';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/db.js', 'js/app.js', 'manifest.webmanifest',
+const CACHE = 'my-notebook-v2';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/db.js', 'js/config.js', 'js/sync.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
