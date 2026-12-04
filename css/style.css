@@ -1375,3 +1375,9 @@ body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 1
   .print-frame .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
+
+/* 祝日 */
+.cal-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cal-hol { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: #d64535; }
+.cal-day.holiday .cal-num { color: #d64535; }
+.cal-day.holiday:not(.other) { background: #fff6f5; }

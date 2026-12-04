@@ -2285,6 +2285,46 @@ async function createCalendar(box, folderId) {
   go('#/f/' + f.id);
   toast('カレンダーを作りました。日付を押すと予定を追加できます。ページを足すと次の月になります');
 }
+/* ===== 日本の祝日（法律の決まりから計算する。ネットにつながっていなくてもよい） ===== */
+const HOLI_CACHE = new Map();
+function holidaysOf(y) {
+  if (HOLI_CACHE.has(y)) return HOLI_CACHE.get(y);
+  const H = new Map();
+  const add = (m, d, name) => H.set(`${y}-${pad2(m)}-${pad2(d)}`, name);
+  const nthMon = (m, n) => { const w = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - w) % 7) + (n - 1) * 7; };   // m月の第n月曜日
+  const k = Math.floor((y - 1980) / 4);
+  add(1, 1, '元日');
+  add(1, nthMon(1, 2), '成人の日');
+  add(2, 11, '建国記念の日');
+  if (y >= 2020) add(2, 23, '天皇誕生日'); else if (y <= 2018) add(12, 23, '天皇誕生日');
+  add(3, Math.floor(20.8431 + 0.242194 * (y - 1980) - k), '春分の日');
+  add(4, 29, '昭和の日');
+  add(5, 3, '憲法記念日'); add(5, 4, 'みどりの日'); add(5, 5, 'こどもの日');
+  if (y === 2020) add(7, 23, '海の日'); else if (y === 2021) add(7, 22, '海の日'); else add(7, nthMon(7, 3), '海の日');
+  if (y === 2020) add(8, 10, '山の日'); else if (y === 2021) add(8, 8, '山の日'); else add(8, 11, '山の日');
+  add(9, nthMon(9, 3), '敬老の日');
+  add(9, Math.floor(23.2488 + 0.242194 * (y - 1980) - k), '秋分の日');
+  if (y === 2020) add(7, 24, 'スポーツの日'); else if (y === 2021) add(7, 23, 'スポーツの日'); else add(10, nthMon(10, 2), y >= 2020 ? 'スポーツの日' : '体育の日');
+  add(11, 3, '文化の日');
+  add(11, 23, '勤労感謝の日');
+  if (y === 2019) { add(4, 30, '国民の休日'); add(5, 1, '即位の日'); add(5, 2, '国民の休日'); add(10, 22, '即位礼正殿の儀'); }
+  // 国民の休日（祝日にはさまれた平日）
+  for (let d = new Date(y, 0, 2); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
+    const prev = new Date(d), next = new Date(d); prev.setDate(d.getDate() - 1); next.setDate(d.getDate() + 1);
+    if (!H.has(ymd(d)) && d.getDay() !== 0 && H.has(ymd(prev)) && H.has(ymd(next))) H.set(ymd(d), '国民の休日');
+  }
+  // 振替休日（祝日が日曜日なら、そのあとの最初の祝日でない日）
+  for (const [ds] of [...H].sort()) {
+    const d = new Date(ds + 'T00:00:00');
+    if (d.getDay() !== 0) continue;
+    const n = new Date(d);
+    do n.setDate(n.getDate() + 1); while (H.has(ymd(n)));
+    if (n.getFullYear() === y) H.set(ymd(n), '振替休日');
+  }
+  HOLI_CACHE.set(y, H);
+  return H;
+}
+function holidayOn(date) { return holidaysOf(+date.slice(0, 4)).get(date) || ''; }
 /* その日にある予定（くり返しも含む）。時間の決まったものは時間順 */
 function eventsOn(f, date) {
   const d = new Date(date + 'T00:00:00');
@@ -2310,9 +2350,10 @@ function calendarEl(it) {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), ds = ymd(d);
     const evs = f ? eventsOn(f, ds) : [];
-    const shown = evs.slice(0, 3);
-    cells.push(el('div', { class: 'cal-day' + (d.getMonth() !== m - 1 ? ' other' : '') + (ds === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''), dataset: { date: ds } },
-      el('span', { class: 'cal-num', text: d.getDate() }),
+    const hol = holidayOn(ds);
+    const shown = evs.slice(0, hol ? 2 : 3);
+    cells.push(el('div', { class: 'cal-day' + (d.getMonth() !== m - 1 ? ' other' : '') + (ds === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : '') + (hol ? ' holiday' : ''), dataset: { date: ds }, title: hol || null },
+      el('div', { class: 'cal-top' }, el('span', { class: 'cal-num', text: d.getDate() }), hol ? el('span', { class: 'cal-hol', text: hol }) : null),
       shown.map((ev) => el('div', { class: 'cal-ev' + (ev.start ? '' : ' allday'), dataset: { ev: ev.id }, style: `--ev:${ev.color || EV_COLORS[0][0]}`, title: `${evTime(ev)} ${ev.title}` },
         ev.start ? el('span', { class: 'cal-ev-t', text: ev.start }) : null, el('span', { class: 'cal-ev-n', text: ev.title || '（名前なし）' }))),
       evs.length > shown.length ? el('div', { class: 'cal-more', text: `ほか ${evs.length - shown.length} 件` }) : null));
@@ -2332,7 +2373,7 @@ function calTap(e, page) {
     if (cell) dayPopover(cell, cell.dataset.date);
   });
 }
-function fmtDay(date) { const d = new Date(date + 'T00:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; }
+function fmtDay(date) { const d = new Date(date + 'T00:00:00'), h = holidayOn(date); return `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）` + (h ? ` ${h}` : ''); }
 function dayPopover(anchor, date) {
   const f = ED.file, evs = eventsOn(f, date);
   showPopover(anchor, [
