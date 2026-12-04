@@ -2332,7 +2332,8 @@ function holidayOn(date) { return holidaysOf(+date.slice(0, 4)).get(date) || '';
 /* その日にある予定（くり返しも含む）。時間の決まったものは時間順 */
 /* 何日続く予定か（開始日から終了日まで。1日だけなら 0） */
 const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
-const evSpan = (ev) => (ev.endDate && ev.endDate > ev.date ? dayDiff(ev.date, ev.endDate) : 0);
+const okDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && +v.slice(0, 4) >= 1900 && +v.slice(0, 4) <= 2200 && !isNaN(new Date(v + 'T00:00:00'));
+const evSpan = (ev) => (okDate(ev.endDate) && ev.endDate > ev.date ? Math.min(366, dayDiff(ev.date, ev.endDate)) : 0);   // 長くても1年まで（ありえない日付で止まらないように）
 /* その日が、くり返しの予定の「始まる日」か */
 function repeatsStartOn(ev, ds) {
   if (ev.date === ds) return true;
@@ -2419,7 +2420,8 @@ async function editEvent(id, date) {
   const f = ED.file;
   f.events ||= [];
   const ev = id ? f.events.find((x) => x.id === id) : null;
-  const v = await dialog({
+  const ask = dialog({
+    keepOpen: true,
     title: ev ? '予定を変更' : `予定を追加（${fmtDay(date)}）`,
     fields: [
       { key: 'title', label: 'タイトル', value: ev?.title || '', placeholder: '例: 会議', maxlength: 60 },
@@ -2434,15 +2436,34 @@ async function editEvent(id, date) {
     ],
     ok: ev ? '保存' : '追加',
   });
+  // 開始日を変えたら、終了日がそれより前にならないように一緒にずらす。終了日は開始日より前を選べないようにする
+  const [sIn, eIn] = document.querySelectorAll('.modal-wrap:last-of-type input[type="date"]');
+  if (sIn && eIn) {
+    let span = okDate(sIn.value) && okDate(eIn.value) ? Math.max(0, dayDiff(sIn.value, eIn.value)) : 0;
+    const sync = () => {
+      if (!okDate(sIn.value)) return;
+      eIn.min = sIn.value;
+      if (!okDate(eIn.value) || eIn.value < sIn.value || span) { const d = new Date(sIn.value + 'T00:00:00'); d.setDate(d.getDate() + span); eIn.value = ymd(d); }
+    };
+    sIn.addEventListener('change', sync);
+    eIn.addEventListener('change', () => { if (okDate(eIn.value) && okDate(sIn.value)) span = Math.max(0, dayDiff(sIn.value, eIn.value)); });
+    if (okDate(sIn.value)) eIn.min = sIn.value;
+  }
+  const v = await ask;
   if (!v || !ED || ED.file !== f) return;
-  const out = { id: ev?.id || uid(), title: v.title.trim(), date: v.date || date, color: v.color };
-  if (v.endDate && v.endDate > out.date) out.endDate = v.endDate;     // 終了日が開始日より前なら、1日だけの予定にする
+  const start = okDate(v.date) ? v.date : (ev?.date || date);
+  if (v.date && !okDate(v.date)) toast('開始日が正しくないので、もとの日にしました');
+  const out = { id: ev?.id || uid(), title: v.title.trim(), date: start, color: v.color };
+  if (v.endDate && !okDate(v.endDate)) toast('終了日が正しくありません。1日だけの予定にしました');
+  else if (v.endDate && v.endDate < start) toast('終了日が開始日より前なので、1日だけの予定にしました');
+  else if (v.endDate > start) out.endDate = dayDiff(start, v.endDate) > 366 ? (() => { const d = new Date(start + 'T00:00:00'); d.setDate(d.getDate() + 366); toast('長すぎるので、1年までにしました'); return ymd(d); })() : v.endDate;
   if (v.kind === 'time' && v.start) { out.start = v.start; if (v.end && (out.endDate || v.end > v.start)) out.end = v.end; }
   if (v.repeat) out.repeat = v.repeat;
   if (v.note.trim()) out.note = v.note.trim();
   if (ev) f.events[f.events.indexOf(ev)] = out; else f.events.push(out);
   scheduleSave(); redrawCalendars();
-  toast(ev ? '予定を変更しました' : `${fmtDay(out.date)}に「${out.title || '（名前なし）'}」を追加しました`);
+  const when = out.endDate ? `${fmtDay(out.date)}〜${fmtDay(out.endDate)}` : fmtDay(out.date);   // いつからいつまでになったかを出す
+  toast(ev ? `「${out.title || '（名前なし）'}」を ${when} にしました` : `${when}に「${out.title || '（名前なし）'}」を追加しました`);
 }
 function deleteEvent(id) {
   const f = ED.file, ev = f.events?.find((x) => x.id === id);
@@ -4362,10 +4383,11 @@ function menu(anchor, items) {
 }
 
 /* ===== 入力ダイアログ ===== */
-function dialog({ title, note, fields, ok = 'OK' }) {
+function dialog({ title, note, fields, ok = 'OK', keepOpen = false }) {
   return new Promise((resolve) => {
     const inputs = {};
-    const wrap = el('div', { class: 'modal-wrap', onmousedown: (e) => { if (e.target === wrap) done(null); } });
+    // keepOpen: まわりを押しても閉じない（日付・時刻を選ぶ画面を閉じるときに、ダイアログまで閉じてしまわないように）
+    const wrap = el('div', { class: 'modal-wrap', onmousedown: (e) => { if (e.target === wrap && !keepOpen) done(null); } });
     const form = el('form', {
       class: 'modal dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title,
       onsubmit: (e) => { e.preventDefault(); const v = {}; for (const [k, inp] of Object.entries(inputs)) v[k] = inp.checks ? inp.checks.filter((c) => c.checked).map((c) => c.value) : inp.value; done(v); },
