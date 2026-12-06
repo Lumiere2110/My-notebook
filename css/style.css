@@ -1405,3 +1405,21 @@ body.has-tabs .split-pane { height: calc(100vh - 104px); height: calc(100dvh - 1
 .cal-ev.multi.last { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: 0; }
 .cal-ev.multi:not(.first) .cal-ev-n { opacity: .85; }
 .cal-ev.allday .cal-ev-t { color: #fff; opacity: .9; }
+
+/* ===== スマホ・iPad: 長押しで画面の文字が全部選ばれたり、コピーなどの吹き出しが出たりしないように =====
+   文字を書く場所（入力欄・テキストボックス・付箋・メモの本文など）は、今までどおり選んだりコピーしたりできる */
+body.dev-phone, body.dev-tablet { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.dev-phone :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cedit, .sm-edit),
+body.dev-tablet :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cedit, .sm-edit) {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+
+/* ===== スマホ: 下のツールのボタン（テキスト・ペンなど）を大きく、押しやすく ===== */
+.dev-phone .ed .tools { gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+.dev-phone .ed .tool { min-width: 72px; min-height: 64px; padding: 6px 4px; gap: 4px; border-radius: 14px; font-size: 13px; font-weight: 600; }
+.dev-phone .ed .tool .ic { width: 30px; height: 30px; }
+.dev-phone .pages-scroll { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+.dev-phone.editing .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* 文字だけのメモの画面の下のボタン（チェック・箇条書きなど）も少し大きく */
+.dev-phone .note-tool { width: 60px; height: 52px; }
+.dev-phone .note-tool .ic { width: 30px; height: 30px; }

@@ -2253,6 +2253,21 @@ function scrollToPage(p) {
   const sc = ED.scroller;
   sc.scrollTo({ top: sc.scrollTop + w.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8, behavior: 'smooth' });
 }
+/* スマホ・iPad: 文字を書く場所以外で長押ししても、選ぶ・コピーなどのメニューを出さない（Android の長押しメニュー） */
+document.addEventListener('contextmenu', (e) => {
+  if (!document.body.classList.contains('dev-phone') && !document.body.classList.contains('dev-tablet')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cedit, .sm-edit')) return;
+  e.preventDefault();
+});
+/* 文字を書く場所以外で選ばれてしまった文字は、選んでいない状態に戻す（長押しで全部選ばれたとき） */
+document.addEventListener('selectionchange', () => {
+  if (!document.body.classList.contains('dev-phone') && !document.body.classList.contains('dev-tablet')) return;
+  if (isTyping()) return;                                            // 入力欄の中で文字を選んでいるときはそのまま
+  const sel = getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) return;
+  const n = sel.anchorNode, host = n && (n.nodeType === 1 ? n : n.parentElement);
+  if (host && !host.closest('input, textarea, [contenteditable]:not([contenteditable="false"]), .cedit, .sm-edit')) sel.removeAllRanges();
+});
 /* メモファイルを開いている間は、画面全体（ヘッダーごと）がずれないようにする */
 window.addEventListener('scroll', () => { if (document.body.classList.contains('editing') && (scrollX || scrollY)) window.scrollTo(0, 0); }, { passive: true });
 
