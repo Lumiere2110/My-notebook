@@ -3323,6 +3323,8 @@ function localizer(stage) {
   return (e) => ({ x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s, s });
 }
 function toLocal(e, stage) { return localizer(stage)(e); }
+/* 動いた点をこまかく取る（ブラウザによっては空の一覧を返すことがあるので、そのときはその点だけ） */
+function movesOf(ev) { const l = ev.getCoalescedEvents?.(); return l && l.length ? l : [ev]; }
 function track(e, onMove, onUp) {
   const t = e.currentTarget, id = e.pointerId;
   try { t.setPointerCapture(id); } catch { /* 取れなくても動く */ }
@@ -3983,7 +3985,7 @@ function drawStroke(e, stage, page, pt) {
       return;
     }
     straight = null;
-    (ev.getCoalescedEvents?.() || [ev]).forEach(add);
+    movesOf(ev).forEach(add);
     path.setAttribute('d', strokeD(s.pts));
   }, () => {
     if (ED.ruler) {
@@ -4013,7 +4015,7 @@ function hitStroke(s, p, r) {
   for (let i = 1; i < pts.length; i++) if (distSeg(p.x, p.y, pts[i - 1], pts[i]) < r) return true;
   return false;
 }
-function eraseAt(page, ink, p, R, whole) {
+function eraseAt(page, stage, p, R, whole) {
   let changed = false, lockedHit = false;
   const out = [], vis = visOf(page);
   for (const s of page.strokes) {
@@ -4022,7 +4024,9 @@ function eraseAt(page, ink, p, R, whole) {
     if (!hitStroke(s, p, r)) { out.push(s); continue; }
     if (s.locked) { lockedHit = true; out.push(s); continue; }
     changed = true;
-    const old = ink.querySelector(`[data-id="${s.id}"]`);
+    // 線はそれぞれのレイヤーの中に描いてあるので、ページ全体から探す（レイヤーごとの欄にある）
+    const old = stage.querySelector(`.layer [data-id="${s.id}"]`);
+    const ink = old?.closest('.ink') || stage.querySelector(`.layer[data-layer="${lid(s, layersOf(fileOfPage(page)))}"] .ink`) || stage.querySelector('.ink');
     if (!whole) {
       const runs = [];
       let run = [];
@@ -4032,6 +4036,7 @@ function eraseAt(page, ink, p, R, whole) {
       if (run.length > 1) runs.push(run);
       for (const pts of runs) {
         const n = { id: uid(), kind: s.kind, color: s.color, width: s.width, pts, sharp: s.sharp || undefined, join: s.join };
+        if (s.layer) n.layer = s.layer;                               // 残った部分も同じレイヤーのまま
         const pe = strokeEl(n);
         if (old) old.before(pe); else ink.append(pe);
         out.push(n);
@@ -4043,20 +4048,22 @@ function eraseAt(page, ink, p, R, whole) {
   return { changed, lockedHit };
 }
 function erase(e, stage, page, pt) {
-  const R = ED.eraser.size / 2, whole = ED.eraser.mode === 'stroke';
   const loc = localizer(stage);
+  // 指で消すときは、画面の上で小さくなりすぎないように（スマホではページが小さく表示されるので）
+  const k = stage.getBoundingClientRect().width / (+stage.dataset.w || PAGE_W);
+  const R = Math.max(ED.eraser.size / 2, e.pointerType === 'touch' ? 12 / k : 0), whole = ED.eraser.mode === 'stroke';
   const ink = stage.querySelector('.ink.top');
   const cur = svgEl('circle', { class: 'eraser-cursor', cx: pt.x, cy: pt.y, r: R });
   ink.append(cur);
   let changed = false, lockedHit = false;
   const hit = (p) => {
     cur.setAttribute('cx', p.x); cur.setAttribute('cy', p.y);
-    const r = eraseAt(page, ink, p, R, whole);
+    const r = eraseAt(page, stage, p, R, whole);
     changed ||= r.changed; lockedHit ||= r.lockedHit;
     if (page.conns?.length) { const n = page.conns.length; page.conns = page.conns.filter((c) => { const g = connGeom(stage, page, c); return !g || distSeg(p.x, p.y, g.a, g.b) >= R + c.width / 2; }); if (page.conns.length !== n) { changed = true; drawConns(stage, page); } }
   };
   hit(pt);
-  track(e, (ev) => (ev.getCoalescedEvents?.() || [ev]).forEach((x) => hit(loc(x))), () => {
+  track(e, (ev) => movesOf(ev).forEach((x) => hit(loc(x))), () => {
     cur.remove();
     if (changed) commit();
     if (lockedHit) toast('固定された線は消せません（範囲選択で固定を解除できます）');
